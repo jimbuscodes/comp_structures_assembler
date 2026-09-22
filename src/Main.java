@@ -7,7 +7,7 @@ import java.util.Arrays;
 public class Main
 {
 	public static String[] insert(String val, String[] arr) {
-		String[] content = new String[arr.length];
+		String[] content = new String[arr.length + 1];
 		content[0] = val;
 		for (int i = 1; i<arr.length; i++) {
 			content[i] = arr[i];
@@ -60,7 +60,7 @@ public class Main
         if (args.length == 0) {
             return; 
         }
-        
+
 		String file = args[0];
 
 		ArrayList<String[]> code = instructions(file);
