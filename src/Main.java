@@ -26,9 +26,10 @@ public class Main
 	public static ArrayList<String[]> instructions(String filename) {
 		/*
 		NOTE: Each row array length is not the same.
-		row length 1 == ERROR
-		row length 2 == Instruction and value
-		row length 3 == Instruction with label and value'
+		row length < 3 == ERROR
+		row length 3 == Instruction and value
+		row length 4 == Instruction with label and value'
+        row length 5 == Instruction with label, value, and comment
 
 		Array layout [LOC, LABEL, INSTRUCTION, VALUE, COMMENT]
 		               0    1          2        3       4 
