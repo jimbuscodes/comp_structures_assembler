@@ -1,20 +1,28 @@
-import java.util.ArrayList;
-import java.io.FileReader;
+package src;
+
 import java.io.BufferedReader;
+import java.io.FileReader;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 
 public class Main
 {
 	public static String[] insert(String val, String[] arr) {
-		String[] content = new String[arr.length + 1];
+        int incr = 1;
+		String[] content = new String[arr.length + incr]; //LOC and comment if array contains comment
+
+        if (arr.length > 4) {
+            content = new String[arr.length + incr++];
+        }
+
+
 		content[0] = val;
-		for (int i = 0; i<arr.length; i++) {
-			content[i + 1] = arr[i];
-		}
+        System.arraycopy(arr, 0, content, 1, arr.length);
 
 		return content;
 	}
+
 	public static ArrayList<String[]> instructions(String filename) {
 		/*
 		NOTE: Each row array length is not the same.
@@ -22,8 +30,8 @@ public class Main
 		row length 2 == Instruction and value
 		row length 3 == Instruction with label and value'
 
-		Array layout [LOC, LABEL, INSTRUCTION, VALUE]
-		               0    1          2        3
+		Array layout [LOC, LABEL, INSTRUCTION, VALUE, COMMENT]
+		               0    1          2        3       4 
 
 		@evolve to handle comments in future versions of this parser
 		*/
@@ -36,11 +44,11 @@ public class Main
 			String line;
 
 			while ((line = reader.readLine()) != null) {
-				String[] row = line.split("\\s+");
+				String[] row = line.split("\\s+", 4); //splits indices 0-4 (non-inclusive) thus user may now create comment
 
-				if (!started && row.length == 3 && row[1].equals("START")) {
+				if (!started && row.length == 4 && row[1].equals("START")) {
 					LOC = Integer.parseInt(row[2], 16);  // parse operand as hex starting address
-					structs.add(insert(String.format("%04x", LOC), row));                     // add START line as-is, no LOC prepended
+					structs.add(insert(String.format("%04x", LOC), row)); // add START line as-is, no LOC prepended
 					started = true;
 					continue;
 				}
