@@ -10,7 +10,6 @@ public final class TableConsts {
     final static HashMap<String, OpInfo> buildOpTable() {
         /** Instruction: OpInfo(int format, long op_code) **/
         HashMap<String, OpInfo> table = new HashMap<>();
-        HashMap<String, OpInfo> table = new HashMap<>();
         table.put("ADD",    new OpInfo(3, 0x18, true));
         table.put("ADDF",   new OpInfo(3, 0x58, true));
         table.put("ADDR",   new OpInfo(2, 0x90, true));
