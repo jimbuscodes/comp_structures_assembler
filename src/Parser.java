@@ -11,6 +11,7 @@ public class Parser {
 
     private static Instruction toInstruction(int loc, String[] row) {
         return switch (row.length) {
+            case 1 -> new Instruction(loc, "", row[0], "", ""); 
             case 2 -> new Instruction(loc, "", row[0], row[1], "");
             case 3 -> new Instruction(loc, row[0], row[1], row[2], "");
             case 4 -> new Instruction(loc, row[0], row[1], row[2], row[3]);
