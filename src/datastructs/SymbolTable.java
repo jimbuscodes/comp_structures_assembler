@@ -1,27 +1,28 @@
+package datastructs;
 
 import java.util.HashMap;
 
 public class SymbolTable {
 
-    private HashMap<String, Integer> symbols = new HashMap<>();
+    private static HashMap<String, Integer> SYMTAB = new HashMap<>();
 
     // adds a label and its address
     public void addSymbol(String label, int address) {
-        if (symbols.containsKey(label)) {
+        if (SYMTAB.containsKey(label)) {
             throw new IllegalArgumentException("Duplicate symbol: " + label);
         } else {
-            symbols.put(label, address);
+            SYMTAB.put(label, address);
         }
     }
 
     // finds address of a label
     public Integer getAddress(String label) {
-        return symbols.get(label);
+        return SYMTAB.get(label);
     }
 
     // checks if label already exists
     public boolean containsSymbol(String label) {
-        return symbols.containsKey(label);
+        return SYMTAB.containsKey(label);
     }
 
     /*
