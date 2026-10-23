@@ -10,13 +10,14 @@ import datastructs.SymbolTable;
 
 import static datastructs.OpTab.OPTAB; //builds optab on call
 
-public class Pass1 {
+public class PassOne {
 
 	SymbolTable symbolTable = new SymbolTable();
 	String filename;
 	String file_length;
+	public static ArrayList<String> flags = new ArrayList<>(); //initialize when the error is caught
 
-	Pass1(String filename) {
+	PassOne(String filename) {
 		this.filename = filename;
 	}
 
@@ -44,8 +45,6 @@ public class Pass1 {
 			i = 0; //does not skip start instruction
 		}
 
-		ArrayList<Instruction> flags = null; //initialize when the error is caught
-
 		while ( i < structs.size() &&
 		        !structs.get(i).instruction().equals("END")) {
 			
@@ -61,10 +60,7 @@ public class Pass1 {
 				try {
 					symbolTable.addSymbol(line.label(), LOCCTR);
 				} catch (IllegalArgumentException e) {
-					System.out.println(e);
-
-					flags = new ArrayList<>();
-					flags.add(line);
+					flags.add(String.format("%s at line %s", "<Duplicate Symbol Detected>", Integer.toString(i+1)));
 				}
 			}
 
@@ -73,7 +69,6 @@ public class Pass1 {
 			boolean isExtended = instruction.startsWith("+");
 			String mnemonic = isExtended ? instruction.substring(1) : instruction; //checks for SIC/XE extended format -- else: returns mnemonic instruction as is
 			var op_code = OPTAB.get(mnemonic);
-
 
 			if (op_code != null) {
 				structs.set(i, new Instruction(LOCCTR, line.label(),
@@ -95,9 +90,10 @@ public class Pass1 {
 					LOCCTR += (3 * Integer.parseInt(line.params())); //3 bytes per word * integer input
 
 				} catch (NumberFormatException e) {
-					throw new IllegalArgumentException("Invalid value passed through RESW");
+					flags.add(String.format("%s at line %s", "<Invalid Operand Detected>", Integer.toString(i+1)));
+					i++;
+					continue; 
 				}
-
 			} else if (instruction.equals("RESB")) {
 				try {
 					structs.set(i, new Instruction(LOCCTR, line.label(),
@@ -106,7 +102,9 @@ public class Pass1 {
 					LOCCTR += Integer.parseInt(line.params());
 
 				} catch (NumberFormatException e) {
-					throw new IllegalArgumentException("Invalid value passed through RESB");
+					flags.add(String.format("%s at line %s", "<Invalid Operand Detected>", Integer.toString(i+1)));
+					i++;
+					continue; 
 				}
 
 			} else if (instruction.equals("BYTE")) {
@@ -115,7 +113,9 @@ public class Pass1 {
 				String body = parseByte(params);
 
 				if (body.isEmpty()) {
-					throw new IllegalArgumentException("Invalid operand found at BYTE");
+					flags.add(String.format("%s at line %s", "<Invalid Constant Detected>", Integer.toString(i+1)));
+					i++;
+					continue; 
 				}
 
 				structs.set(i, new Instruction(LOCCTR, line.label(),
@@ -123,22 +123,28 @@ public class Pass1 {
 
 				if (Character.toUpperCase(params.charAt(0)) == 'X') {
 					if (body.length() % 2 != 0 || !body.matches("[0-9A-F]+")) {
-						throw new IllegalArgumentException("Invalid hex in BYTE");
 					}
 					LOCCTR += body.length() / 2;   // 2 hex digits per byte
 				} else {
 					LOCCTR += body.length();       // 1 byte per character
 				}
 
+			} else if (instruction.equals("BASE") || instruction.equals("NOBASE")) {
+   				structs.set(i, new Instruction(LOCCTR, line.label(),
+            								   line.instruction(), line.params(), line.comment()));
+
 			} else {
-				throw new IllegalArgumentException("Invalid operation found");
+				flags.add(String.format("%s at line %s", "<OP Value Not Detected>", Integer.toString(i+1)));
+				i++;
+				continue; 
 			}
 			
 			i++;
 		}
 
 		if (i == structs.size()) {
-			throw new IllegalArgumentException("Missing END instruction");
+			flags.add("<Missing END>");
+			return structs; 
 		}
 
 		Instruction last_line = structs.get(i);
@@ -154,15 +160,12 @@ public class Pass1 {
 	private String parseByte(String params) {
 
 		if (params.length() < 3 || params.charAt(1) != '\'') return "";
-
 		char type = Character.toUpperCase(params.charAt(0));
-
+		
 		if (type != 'X' && type != 'C') return "";
-
 		int end = params.lastIndexOf("\'");
 
 		if (end < 2) return "";
-
 		String body = params.substring(2,end);
 
 		return type == 'X' ? body.toUpperCase() : body;
@@ -170,7 +173,7 @@ public class Pass1 {
 
 	private static boolean isDirective(String word) {
 		return switch (word) {
-		case "START", "END", "RESW", "RESB", "BYTE", "WORD" -> true;
+		case "START", "END", "RESW", "RESB", "BYTE", "WORD", "BASE", "NOBASE" -> true;
 			default -> false;
 		};
 	}
@@ -213,20 +216,34 @@ public class Pass1 {
 	}
 
 	public static void main(String[] args) {
-
-		Pass1 pass = new Pass1("test.txt");
+		PassOne pass = new PassOne("test.txt");
 		ArrayList<Instruction> instructions = pass.instructions();
 		pass.init_pass(instructions);
 
-		try (BufferedWriter writer = new BufferedWriter(new FileWriter("temp-file-loc/intmed.txt"))) {
+		ArrayList<String> flags = PassOne.flags; 
+
+		if (flags.size() == 0) {
+			try (BufferedWriter writer = new BufferedWriter(new FileWriter("temp-file-loc/intmed.txt"))) {
 
 			for (Instruction struct : instructions) {
-				writer.write(String.format("%04x", struct.loc()).toUpperCase() + "\t" + struct.label() + "\t" + struct.instruction() + "\t" + struct.params() + "\t" + struct.comment());
+				writer.write(String.format("%04x", struct.loc()).toUpperCase() + 
+				"\t" + struct.label() +
+				"\t" + struct.instruction() + 
+				"\t" + struct.params() + 
+				"\t" + struct.comment());
 				writer.newLine();
 			}
 
-		} catch (IOException e) {
+			} catch (IOException e) {
 
+			}
+
+			System.out.println("---<Success>---");
+		} else {
+			System.out.println("---<ERROR>---");
+			for (String struct : flags) {
+				System.out.println(struct); 
+			}
 		}
 	}
 }

@@ -1,14 +1,17 @@
-TEST    START   2000       .program start
-FIRST   LDA     #5         .immediate operand
-SAVE    STA     VALUE      .symbol operand
-CALL    +JSUB   SUBRTN     .format 4
-RESET   CLEAR   X          .format 2
-LOOP    TIX     LIMIT      .forward reference
+TEST    START   3000       .start
+FIRST   LDA     #7         .format 3
+SAVE    STA     VALUE      .forward reference
+PAD1    RESB    5          .reserve five bytes
+NEXT    LDX     #0         .instruction after RESB
+TEXT    BYTE    C'ABC'     .three bytes
+CALL    +JSUB   SUBRTN     .format 4 after BYTE
+        BASE    VALUE
+        NOBASE  VALUE
+VALUE   WORD    12         .three bytes
+PAD2    RESW    2          .reserve six bytes
+LOOP    TIX     LIMIT      .instruction after RESW
+HEXVAL  BYTE    X'BEEF'    .two bytes
 BRANCH  JLT     LOOP       .backward reference
-VALUE   WORD    0          .three bytes
-LIMIT   RESW    1          .reserve three bytes
-BUFFER  RESB    10         .reserve ten decimal bytes
-CHARS   BYTE    C'EOF'     .three characters
-HEXVAL  BYTE    X'F1A0'    .two bytes
+LIMIT   WORD    3          .three bytes
 SUBRTN  RSUB
         END     FIRST

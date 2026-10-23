@@ -1,0 +1,9 @@
+TEST    START   2000       .program start
+FIRST   LDA     #5         .valid instruction
+DUP     WORD    1          .first definition
+DUP     WORD    2          .duplicate label
+BADOP   FLY     VALUE      .unknown operation
+ODDHEX  BYTE    X'F1A'     .odd hex digits
+BADHEX  BYTE    X'G1'      .invalid hex digit
+BADRES  RESW    abc        .invalid count
+        END     
