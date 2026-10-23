@@ -4,7 +4,7 @@ import java.util.HashMap;
 
 public class SymbolTable {
 
-    private static HashMap<String, Integer> SYMTAB = new HashMap<>();
+    public static HashMap<String, Integer> SYMTAB = new HashMap<>();
 
     // adds a label and its address
     public void addSymbol(String label, int address) {
