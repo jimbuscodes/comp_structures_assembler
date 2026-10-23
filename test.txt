@@ -1,9 +1,14 @@
-LDA GAMMA
-MUL NINE
-ADD FOUR
-STA ALPHA
-GAMMA WORD 1
-ALPHA RESW 100
-NINE  WORD 9
-FOUR  WORD 4
-END
+TEST    START   2000       .program start
+FIRST   LDA     #5         .immediate operand
+SAVE    STA     VALUE      .symbol operand
+CALL    +JSUB   SUBRTN     .format 4
+RESET   CLEAR   X          .format 2
+LOOP    TIX     LIMIT      .forward reference
+BRANCH  JLT     LOOP       .backward reference
+VALUE   WORD    0          .three bytes
+LIMIT   RESW    1          .reserve three bytes
+BUFFER  RESB    10         .reserve ten decimal bytes
+CHARS   BYTE    C'EOF'     .three characters
+HEXVAL  BYTE    X'F1A0'    .two bytes
+SUBRTN  RSUB
+        END     FIRST
