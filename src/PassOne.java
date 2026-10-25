@@ -28,8 +28,8 @@ public class PassOne {
 
 		//initialized LOCCTR and starting address, will be determined when first instruction is read
 		int i = 1; //index set after the first line after starting address is determined
-		int LOCCTR; 
-		int starting_address; 
+		int LOCCTR;
+		int starting_address;
 
 		if (first_line.instruction().equals("START")) {
 			LOCCTR = Integer.parseInt(first_line.params(), 16); //parses its hex (base 16). True for wherever else this is used
@@ -47,9 +47,9 @@ public class PassOne {
 
 		while ( i < structs.size() &&
 		        !structs.get(i).instruction().equals("END")) {
-			
-					/**Pass1 based off of book algorithm 
-					 * 
+
+					/**Pass1 based off of book algorithm
+					 *
 					 *  NEED: Program should not crash until the end. This was started with an ArrayList but was never finished
 					 * Should be handled at every try-catch
 					*/
@@ -80,7 +80,7 @@ public class PassOne {
 				structs.set(i, new Instruction(LOCCTR, line.label(),
 				                               line.instruction(), line.params(), line.comment()));
 
-				LOCCTR += 0x0003; //word is three bytes 
+				LOCCTR += 0x0003; //word is three bytes
 
 			} else if (instruction.equals("RESW")) {
 				try {
@@ -92,7 +92,7 @@ public class PassOne {
 				} catch (NumberFormatException e) {
 					flags.add(String.format("%s at line %s", "<Invalid Operand Detected>", Integer.toString(i+1)));
 					i++;
-					continue; 
+					continue;
 				}
 			} else if (instruction.equals("RESB")) {
 				try {
@@ -104,7 +104,7 @@ public class PassOne {
 				} catch (NumberFormatException e) {
 					flags.add(String.format("%s at line %s", "<Invalid Operand Detected>", Integer.toString(i+1)));
 					i++;
-					continue; 
+					continue;
 				}
 
 			} else if (instruction.equals("BYTE")) {
@@ -115,7 +115,7 @@ public class PassOne {
 				if (body.isEmpty()) {
 					flags.add(String.format("%s at line %s", "<Invalid Constant Detected>", Integer.toString(i+1)));
 					i++;
-					continue; 
+					continue;
 				}
 
 				structs.set(i, new Instruction(LOCCTR, line.label(),
@@ -136,19 +136,19 @@ public class PassOne {
 			} else {
 				flags.add(String.format("%s at line %s", "<OP Value Not Detected>", Integer.toString(i+1)));
 				i++;
-				continue; 
+				continue;
 			}
-			
+
 			i++;
 		}
 
 		if (i == structs.size()) {
 			flags.add("<Missing END>");
-			return structs; 
+			return structs;
 		}
 
 		Instruction last_line = structs.get(i);
-		
+
 		structs.set(i, new Instruction(LOCCTR, last_line.label(),
 					                        last_line.instruction(), last_line.params(), last_line.comment()));
 
@@ -161,53 +161,67 @@ public class PassOne {
 
 		if (params.length() < 3 || params.charAt(1) != '\'') return "";
 		char type = Character.toUpperCase(params.charAt(0));
-		
-		if (type != 'X' && type != 'C') return "";
-		int end = params.lastIndexOf("\'");
 
-		if (end < 2) return "";
+		if (type != 'X' && type != 'C') return "";
+
+		int end = params.lastIndexOf('\'');
+
+		if (end != params.length() - 1 || end < 3) return "";
+
 		String body = params.substring(2,end);
 
-		return type == 'X' ? body.toUpperCase() : body;
+		if (type == 'X') {
+			if (!body.matches("(?i)([0-9A-F]{2})+")) return "";
+			return body.toUpperCase(); 
+		}
+	
+		if (body.contains("'")) return "";
+    		return body;
 	}
 
-	private static boolean isDirective(String word) {
-		return switch (word) {
-		case "START", "END", "RESW", "RESB", "BYTE", "WORD", "BASE", "NOBASE" -> true;
-			default -> false;
-		};
-	}
+	private static Instruction toInstruction(Integer loc, String line, int line_num) {
+		boolean hasLabel = !Character.isWhitespace(line.charAt(0));
+		String[] row = line.trim().split("\\s+", hasLabel ? 4 : 3);
 
-	private static Instruction toInstruction(Integer loc, String[] row) {
-		return switch (row.length) {
-		case 1 -> new Instruction(loc, "", row[0], "", "");
-		case 2 -> {
-				String first = row[0].toUpperCase();
-				String mnemonic = first.startsWith("+") ? first.substring(1) : first;
-
-				yield OPTAB.containsKey(mnemonic) || isDirective(first)
-				? new Instruction(loc, "", row[0], row[1], "")
-				: new Instruction(loc, row[0], row[1], "", "");
+		if (hasLabel) {
+			if (row.length < 2) {
+				throw new IllegalArgumentException("Missing operation: " + line_num);
 			}
 
-		case 3 -> new Instruction(loc, row[0], row[1], row[2], "");
-		case 4 -> new Instruction(loc, row[0], row[1], row[2], row[3]);
-			default -> throw new IllegalArgumentException("Malformed line: " + String.join(" ", row));
-		};
+			return new Instruction(
+					loc,
+					row[0],
+					row[1],
+					row.length > 2 ? row[2] : "",
+					row.length > 3 ? row[3] : ""
+			);
+		}
+
+		return new Instruction(
+				loc,
+				"",
+				row[0],
+				row.length > 1 ? row[1] : "",
+				row.length > 2 ? row[2] : ""
+		);
 	}
 
 	private ArrayList<Instruction> instructions() {
 		ArrayList<Instruction> structs = new ArrayList<>();
+
+		int i = 1; 
 		try (BufferedReader reader = new BufferedReader(new FileReader(this.filename))) {
 			String line;
 			while ((line = reader.readLine()) != null) {
-				line = line.strip();
-
-				if (line.isEmpty()) {
+				if (line.isBlank()) {
 					continue;
 				}
 
-				structs.add(toInstruction(null, line.split("\\s+", 4)));
+				if (line.stripLeading().startsWith(".")) { //full comment lines
+					continue;
+				}
+
+				structs.add(toInstruction(null, line, i));
 			}
 		} catch (IOException e) {
 			throw new UncheckedIOException("Unable to read source file: " + this.filename, e);
@@ -216,20 +230,20 @@ public class PassOne {
 	}
 
 	public static void main(String[] args) {
-		PassOne pass = new PassOne("test.txt");
+		PassOne pass = new PassOne(args[0]);
 		ArrayList<Instruction> instructions = pass.instructions();
 		pass.init_pass(instructions);
 
-		ArrayList<String> flags = PassOne.flags; 
+		ArrayList<String> flags = PassOne.flags;
 
 		if (flags.size() == 0) {
 			try (BufferedWriter writer = new BufferedWriter(new FileWriter("temp-file-loc/intmed.txt"))) {
 
 			for (Instruction struct : instructions) {
-				writer.write(String.format("%04x", struct.loc()).toUpperCase() + 
+				writer.write(String.format("%04x", struct.loc()).toUpperCase() +
 				"\t" + struct.label() +
-				"\t" + struct.instruction() + 
-				"\t" + struct.params() + 
+				"\t" + struct.instruction() +
+				"\t" + struct.params() +
 				"\t" + struct.comment());
 				writer.newLine();
 			}
@@ -242,7 +256,7 @@ public class PassOne {
 		} else {
 			System.out.println("---<ERROR>---");
 			for (String struct : flags) {
-				System.out.println(struct); 
+				System.out.println(struct);
 			}
 		}
 	}
