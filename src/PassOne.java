@@ -5,7 +5,9 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.List;
 
+import datastructs.LitTab;
 import datastructs.SymbolTable;
 
 import static datastructs.OpTab.OPTAB; //builds optab on call
@@ -19,9 +21,21 @@ public class PassOne {
 
 	PassOne(String filename) {
 		this.filename = filename;
+		LitTab.LITTAB.clear();
 	}
 
 	public record Instruction(Integer loc, String label, String instruction, String params, String comment) {}
+
+	// literal pool function
+	private List<LitTab.Literal> flushLiterals(ArrayList<Instruction> structs, int at, int locctr){
+		List<LitTab.Literal> pool = LitTab.assignAddress(locctr);
+
+		for (LitTab.Literal lit : pool){
+			structs.add(at++, new Instruction(lit.address, "*", lit.name, "", ""));
+		}
+
+		return pool;
+	}
 
 	public ArrayList<Instruction> init_pass(ArrayList<Instruction> structs) {
 		Instruction first_line = structs.get(0);
@@ -71,6 +85,13 @@ public class PassOne {
 			var op_code = OPTAB.get(mnemonic);
 
 			if (op_code != null) {
+				// literal operand (=C'EOF', =X'05'): record it in LITTAB, address is assigned at the next LTORG/END
+				if (line.params().startsWith("=")) {
+					if (!LitTab.add(line.params())) {
+						flags.add(String.format("%s at line %s", "<Invalid Literal Detected>", Integer.toString(i+1)));
+					}
+				}
+
 				structs.set(i, new Instruction(LOCCTR, line.label(),
 				                               line.instruction(), line.params(), line.comment()));
 
@@ -133,7 +154,22 @@ public class PassOne {
    				structs.set(i, new Instruction(LOCCTR, line.label(),
             								   line.instruction(), line.params(), line.comment()));
 
-			} else {
+			} else if (instruction.equals("LTORG")){
+				// added for LTORG
+
+				structs.set(i, new Instruction(LOCCTR, line.label(), line.instruction(), line.params(), line.comment()));
+
+				// dump pending literals after LTORG line
+				List<LitTab.Literal> pool = flushLiterals(structs, i + 1, LOCCTR);
+
+				for (LitTab.Literal lit : pool){
+					LOCCTR += lit.length;
+				}
+
+				i += pool.size(); // skips over the inserted pool lines
+			}
+			
+			else {
 				flags.add(String.format("%s at line %s", "<OP Value Not Detected>", Integer.toString(i+1)));
 				i++;
 				continue;
@@ -146,6 +182,15 @@ public class PassOne {
 			flags.add("<Missing END>");
 			return structs;
 		}
+
+		// literals pending (if any) at END go before END
+		List<LitTab.Literal> pool = flushLiterals(structs, i, LOCCTR);
+
+		for (LitTab.Literal lit : pool){
+			LOCCTR += lit.length;
+		}
+
+		i += pool.size(); // i now goes back to pointing to END
 
 		Instruction last_line = structs.get(i);
 
