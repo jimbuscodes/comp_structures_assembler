@@ -139,5 +139,6 @@ public class Main extends JFrame {
         } catch (IndexOutOfBoundsException e) {
             System.out.println("ERROR: file not passed through");
         }
+
     }
 }
