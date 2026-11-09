@@ -12,3 +12,7 @@
 # project
 /css/styles.css.map
 .prepros
+
+build.sh
+build.bat
+/out
