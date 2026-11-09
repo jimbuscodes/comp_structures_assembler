@@ -24,21 +24,4 @@ public class SymbolTable {
     public boolean containsSymbol(String label) {
         return SYMTAB.containsKey(label);
     }
-
-    /*
-    // Testing the code - uncomment this part to test the symbol table
-    public static void main(String[] args) {
-        SymbolTable table = new SymbolTable();
-
-        table.addSymbol("ALPHA", 0x1006);
-        table.addSymbol("BETA", 0x1009);
-
-        System.out.printf("%04X%n", table.getAddress("ALPHA"));
-        System.out.println(table.containsSymbol("BETA"));
-        System.out.println(table.containsSymbol("GAMMA"));
-
-        // Uncomment the next line to test duplicate detection
-        // table.addSymbol("ALPHA", 0x1012);
-    }
-    */
 }
