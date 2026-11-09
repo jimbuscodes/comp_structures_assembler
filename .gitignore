@@ -15,3 +15,6 @@
 
 #compiled class files
 /out
+
+#intermediate location
+/temp-file-loc
