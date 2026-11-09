@@ -13,6 +13,5 @@
 /css/styles.css.map
 .prepros
 
-build.sh
-build.bat
+#compiled class files
 /out

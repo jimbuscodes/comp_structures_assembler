@@ -1,46 +1,13 @@
-0000	COPY	START	0	.copy the file form INPUT to OUTPUT
-0000	FIRST	STL	RETADR	.Save Return address
-0003		LDB	#LENGTH	.establish base register
-0006		BASE	LENGTH	
-0006	CLOOP	+JSUB	RDREC	.Read INPUT Record
-000A		LDA	LENGTH	.Test for EOF (Length = 0)
-000D		COMP	#0	
-0010		JEQ	ENDFIL	.Exit if EOF found
-0013		+JSUB	WRREC	.Write OUTPUT Record
-0017		J	CLOOP	.Loop
-001A	ENDFIL	LDA	EOF	.Insert End Of File Marker
-001D		STA	BUFFER	
-0020		LDA	#3	.Set LENGTH = 3
-0023		STA	LENGTH	
-0026		+JSUB	WRREC	.write EOF
-002A		J	@RETADR	.Return to Caller
-002D	EOF	BYTE	C'EOF'	
-0030	RETADR	RESW	1	
-0033	LENGTH	RESW	1	.LENGTH of Record
-0036	BUFFER	RESB	4096	.4096-BYTE Buffer area
-1036	RDREC	CLEAR	X	.Clear Loop counter
-1038		CLEAR	A	.Clear A to Zero
-103A		CLEAR	S	.Clear S to Zero
-103C		+LDT	#4096	
-1040	RLOOP	TD	INPUT	.Test INPUT device
-1043		JEQ	RLOOP	.LOOP until ready
-1046		RD	INPUT	.READ character into Register A
-1049		COMPR	A,S	.TEST for End Of Record (X'00')
-104B		JEQ	EXIT	.EXIT loop if EOR
-104E		STCH	BUFFER,X	.STORE character in BUFFER
-1051		TIXR	T	.LOOP unless max Length has been reached
-1053		JLT	RLOOP	
-1056	EXIT	STX	LENGTH	.SAVE record length
-1059		RSUB	.Return	to caller
-105C	INPUT	BYTE	X'F1'	.CODE for Input device
-105D	WRREC	CLEAR	X	.CLEAR loop counter
-105F		LDT	LENGTH	
-1062	WLOOP	TD	OUTPUT	.Test OUTPUT Device
-1065		JEQ	WLOOP	.Loop Until Ready
-1068		LDCH	BUFFER,X	.GET character form BUFFER
-106B		WD	OUTPUT	.WRITE character
-106E		TIXR	T	.LOOP until all characters have been written
-1070		JLT	WLOOP	
-1073		RSUB	.Return	to caller
-1076	OUTPUT	BYTE	X'05'	.CODE for OUPUT device
-1077		END	FIRST	
+0000		LDS	#3	.Initialize Register S to 3
+0003		LDT	#300	.Initialize Register T to 300
+0006		LDX	#0	.Initialize Index Register to 0
+0009	ADDLP	LDA	ALPHA,X	.Load Word from ALPHA into Register A
+000C		ADD	BETA,X	.Add Word From BETA
+000F		STA	GAMMA,X	.Store the Result in a work in GAMMA
+0012		ADDR	S,X	.ADD 3 to INDEX value
+0014		COMPR	X,T	.Compare new INDEX value to 300
+0016		JLT	ADDLP	.Loop if INDEX value is less than 300
+0019	ALPHA	RESW	100	
+0145	BETA	RESW	100	
+0271	GAMMA	RESW	100	
+039D		END		
