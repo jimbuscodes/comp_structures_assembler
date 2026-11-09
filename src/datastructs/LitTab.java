@@ -41,7 +41,7 @@ public final class LitTab {
         }
 
         if (type == 'X'){
-            if (!body.matches("(?i)([0-9A-F]{2}+")){
+            if (!body.matches("(?i)([0-9A-F]{2})+")){
                 return null;
             }
 

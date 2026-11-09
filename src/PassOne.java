@@ -1,3 +1,6 @@
+import datastructs.LitTab;
+import static datastructs.OpTab.OPTAB;
+import datastructs.SymbolTable;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.FileReader;
@@ -5,12 +8,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
-import java.util.List;
-
-import datastructs.LitTab;
-import datastructs.SymbolTable;
-
-import static datastructs.OpTab.OPTAB; //builds optab on call
+import java.util.List; //builds optab on call
 
 public class PassOne {
 
@@ -190,7 +188,7 @@ public class PassOne {
 				}
 			}
 
-			i++; //advance to next line (error paths above increment and continue on their own)
+			i++;		
 		}
 
 		//loop exited by running off the end of the file without seeing END
@@ -297,7 +295,7 @@ public class PassOne {
 		ArrayList<Instruction> instructions = instructions();
 		init_pass(instructions);
 
-		if (flags.size() == 0) {
+		if (flags.isEmpty()) {
 			try (BufferedWriter writer = new BufferedWriter(new FileWriter("temp-file-loc/intmed.txt"))) {
 
 				for (Instruction struct : instructions) {

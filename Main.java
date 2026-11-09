@@ -4,10 +4,8 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.io.BufferedReader;
-
 import java.io.FileReader;
 import java.io.IOException;
-
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -25,6 +23,7 @@ public class Main extends JFrame {
 
         boolean isSuccess = passOne.run();
 
+        IO.print(isSuccess);
         //frame params
         JTextArea intermediate = new JTextArea();
         intermediate.setEditable(false);
@@ -76,7 +75,7 @@ public class Main extends JFrame {
     }
 
     //app_helpers
-    public JPanel initial_file_pane(Dimension size) {
+    private JPanel initial_file_pane(Dimension size) {
 
         JPanel file_pane = new JPanel();
 
@@ -135,9 +134,9 @@ public class Main extends JFrame {
     }
 
     public static void main(String[] args) {
-        try{
-            new Main(args[0]); 
-        } catch (IndexOutOfBoundsException e){
+        try {
+            Main app = new Main(args[0]);
+        } catch (IndexOutOfBoundsException e) {
             System.out.println("ERROR: file not passed through");
         }
     }
