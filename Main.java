@@ -1,3 +1,4 @@
+//swing imports
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -16,9 +17,13 @@ import javax.swing.JTextArea;
 
 public class Main extends JFrame {
     String inFile;
-
+    
     Main(String inFile) {
         this.inFile = inFile;
+
+        PassOne passOne = new PassOne(inFile);
+
+        boolean isSuccess = passOne.run();
 
         //frame params
         JTextArea intermediate = new JTextArea();
@@ -34,15 +39,13 @@ public class Main extends JFrame {
 
         JPanel file_pane = initial_file_pane(file_size);
         
-        JPanel intermediate_pane = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
-        intermediate_pane.add(makeSquare(intermediate, file_size, "Intermediate File"));
+        JPanel intermediate_pane = makeIntermediate(file_size); 
 
         JPanel object_code = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         object_code.add(makeSquare(machine_code, new Dimension(375 * 2, 200), "Object Code"));
 
         JPanel errors_pane = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         errors_pane.add(makeSquare(errors, new Dimension(175, 400), "Errors"));
-        
 
         JPanel file_wrapper = new JPanel(new GridLayout(1,2));
         file_wrapper.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
@@ -57,11 +60,11 @@ public class Main extends JFrame {
         
         JPanel error_panel = new JPanel(); 
         error_panel.add(errors_pane);
+        error_panel.setVisible(!isSuccess);
 
         JPanel wrapper = new JPanel(); 
         wrapper.add(main_panel);
         wrapper.add(error_panel, BorderLayout.EAST); 
-        error_panel.setVisible(false);
 
         add(wrapper); 
         setTitle("Object Code Generation");
@@ -69,6 +72,7 @@ public class Main extends JFrame {
         pack(); 
         setLocationRelativeTo(null);
         setVisible(true); 
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
     }
 
     //app_helpers
@@ -92,6 +96,30 @@ public class Main extends JFrame {
             setVisible(false);
             JOptionPane.showMessageDialog(this, String.format("Error: '%s' cannot be found", this.inFile, JOptionPane.ERROR_MESSAGE));
             return null;
+        }
+    }
+
+    private JPanel makeIntermediate(Dimension size) {
+        JPanel pane = new JPanel();
+        try (BufferedReader reader = new BufferedReader(new FileReader("temp-file-loc/intmed.txt"))) {
+            String line;
+
+            JTextArea intermediate_file = new JTextArea();
+            intermediate_file.setEditable(false);
+            
+            while ((line = reader.readLine()) != null) {
+                intermediate_file.append(line + "\n");
+            }
+
+            pane.add(makeSquare(intermediate_file, size, "Intermediate File"));
+            
+            return pane; 
+
+        } catch (IOException e) {
+            JTextArea intermediate_file = new JTextArea();
+            intermediate_file.setEditable(false);
+            pane.add(makeSquare(intermediate_file, size, "Intermediate File"));
+            return pane;
         }
     }
 

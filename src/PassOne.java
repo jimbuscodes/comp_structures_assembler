@@ -23,7 +23,7 @@ public class PassOne {
 
 	public record Instruction(Integer loc, String label, String instruction, String params, String comment) {}
 
-	public ArrayList<Instruction> init_pass(ArrayList<Instruction> structs) {
+	private ArrayList<Instruction> init_pass(ArrayList<Instruction> structs) {
 		Instruction first_line = structs.get(0);
 
 		//initialized LOCCTR and starting address, will be determined when first instruction is read
@@ -35,24 +35,24 @@ public class PassOne {
 			LOCCTR = Integer.parseInt(first_line.params(), 16); //parses its hex (base 16). True for wherever else this is used
 			starting_address = Integer.parseInt(first_line.params(), 16);
 			structs.set(0, new Instruction(LOCCTR, first_line.label(),
-				                               first_line.instruction(), first_line.params(), first_line.comment()));
+			                               first_line.instruction(), first_line.params(), first_line.comment()));
 			i = 1; //skips start instruction
 		} else {
 			LOCCTR = 0x0000;
 			starting_address = 0x0000;
 			structs.set(0, new Instruction(LOCCTR, first_line.label(),
-				                               first_line.instruction(), first_line.params(), first_line.comment()));
+			                               first_line.instruction(), first_line.params(), first_line.comment()));
 			i = 0; //does not skip start instruction
 		}
 
 		while ( i < structs.size() &&
 		        !structs.get(i).instruction().equals("END")) {
 
-					/**Pass1 based off of book algorithm
-					 *
-					 *  NEED: Program should not crash until the end. This was started with an ArrayList but was never finished
-					 * Should be handled at every try-catch
-					*/
+			/**Pass1 based off of book algorithm
+			 *
+			 *  NEED: Program should not crash until the end. This was started with an ArrayList but was never finished
+			 * Should be handled at every try-catch
+			*/
 
 			Instruction line = structs.get(i);
 
@@ -76,73 +76,98 @@ public class PassOne {
 
 				LOCCTR += isExtended ? 4 : op_code.format(); //if extended the counter gets incremented by 4; otherwise increment by format
 
-			} else if (instruction.equals("WORD")) {
-				structs.set(i, new Instruction(LOCCTR, line.label(),
-				                               line.instruction(), line.params(), line.comment()));
-
-				LOCCTR += 0x0003; //word is three bytes
-
-			} else if (instruction.equals("RESW")) {
-				try {
-					structs.set(i, new Instruction(LOCCTR, line.label(),
-					                               line.instruction(), line.params(), line.comment()));
-
-					LOCCTR += (3 * Integer.parseInt(line.params())); //3 bytes per word * integer input
-
-				} catch (NumberFormatException e) {
-					flags.add(String.format("%s at line %s", "<Invalid Operand Detected>", Integer.toString(i+1)));
-					i++;
-					continue;
-				}
-			} else if (instruction.equals("RESB")) {
-				try {
-					structs.set(i, new Instruction(LOCCTR, line.label(),
-					                               line.instruction(), line.params(), line.comment()));
-
-					LOCCTR += Integer.parseInt(line.params());
-
-				} catch (NumberFormatException e) {
-					flags.add(String.format("%s at line %s", "<Invalid Operand Detected>", Integer.toString(i+1)));
-					i++;
-					continue;
-				}
-
-			} else if (instruction.equals("BYTE")) {
-
-				String params = line.params();
-				String body = parseByte(params);
-
-				if (body.isEmpty()) {
-					flags.add(String.format("%s at line %s", "<Invalid Constant Detected>", Integer.toString(i+1)));
-					i++;
-					continue;
-				}
-
-				structs.set(i, new Instruction(LOCCTR, line.label(),
-				                               line.instruction(), line.params(), line.comment()));
-
-				if (Character.toUpperCase(params.charAt(0)) == 'X') {
-					if (body.length() % 2 != 0 || !body.matches("[0-9A-F]+")) {
-					}
-					LOCCTR += body.length() / 2;   // 2 hex digits per byte
-				} else {
-					LOCCTR += body.length();       // 1 byte per character
-				}
-
-			} else if (instruction.equals("BASE") || instruction.equals("NOBASE")) {
-   				structs.set(i, new Instruction(LOCCTR, line.label(),
-            								   line.instruction(), line.params(), line.comment()));
-
 			} else {
-				flags.add(String.format("%s at line %s", "<OP Value Not Detected>", Integer.toString(i+1)));
-				i++;
-				continue;
+
+				switch (instruction) {
+
+				case "WORD": {
+					structs.set(i, new Instruction(LOCCTR, line.label(),
+					                               line.instruction(), line.params(), line.comment()));
+
+					LOCCTR += 0x0003; //word is three bytes
+					break;
+				}
+				case "RESW": {
+					try {
+						structs.set(i, new Instruction(LOCCTR, line.label(),
+						                               line.instruction(), line.params(), line.comment()));
+
+						LOCCTR += (3 * Integer.parseInt(line.params())); //3 bytes per word * integer input
+
+					} catch (NumberFormatException e) {
+						flags.add(String.format("%s at line %s", "<Invalid Operand Detected>", Integer.toString(i+1)));
+						i++;
+						continue;
+					}
+
+					break;
+				}
+				case "RESB": {
+					try {
+						structs.set(i, new Instruction(LOCCTR, line.label(),
+						                               line.instruction(), line.params(), line.comment()));
+
+						LOCCTR += Integer.parseInt(line.params());
+
+					} catch (NumberFormatException e) {
+						flags.add(String.format("%s at line %s", "<Invalid Operand Detected>", Integer.toString(i+1)));
+						i++;
+						continue;
+					}
+					break;
+				}
+				case "BYTE": {
+					String params = line.params();
+					String body = parseByte(params);
+
+					if (body.isEmpty()) {
+						flags.add(String.format("%s at line %s", "<Invalid Constant Detected>", Integer.toString(i+1)));
+						i++;
+						continue;
+					}
+
+					structs.set(i, new Instruction(
+					                LOCCTR,
+					                line.label(),
+					                line.instruction(),
+					                line.params(),
+					                line.comment()
+					            )
+					           );
+
+					if (Character.toUpperCase(params.charAt(0)) == 'X') {
+						LOCCTR += body.length() / 2;   // 2 hex digits per byte
+					} else {
+						LOCCTR += body.length();       // 1 byte per character
+					}
+					break;
+				}
+				case "BASE": {
+					structs.set(i, new Instruction(
+					                LOCCTR,
+					                line.label(),
+					                line.instruction(),
+					                line.params(),
+					                line.comment()
+					            )
+					           );
+					break;
+				}
+
+				default: {
+					flags.add(String.format("%s at line %s", "<OP Value Not Detected>", Integer.toString(i+1)));
+					i++;
+					continue;
+				}
+
+				}
 			}
 
-			i++;
+			i++; //advance to next line (error paths above increment and continue on their own)
 		}
 
-		if (i == structs.size()) {
+		//loop exited by running off the end of the file without seeing END
+		if (i >= structs.size()) {
 			flags.add("<Missing END>");
 			return structs;
 		}
@@ -150,11 +175,12 @@ public class PassOne {
 		Instruction last_line = structs.get(i);
 
 		structs.set(i, new Instruction(LOCCTR, last_line.label(),
-					                        last_line.instruction(), last_line.params(), last_line.comment()));
+		                               last_line.instruction(), last_line.params(), last_line.comment()));
 
 		file_length = String.format("%04x", LOCCTR - starting_address).toUpperCase();
 
 		return structs;
+
 	}
 
 	private String parseByte(String params) {
@@ -172,11 +198,11 @@ public class PassOne {
 
 		if (type == 'X') {
 			if (!body.matches("(?i)([0-9A-F]{2})+")) return "";
-			return body.toUpperCase(); 
+			return body.toUpperCase();
 		}
-	
+
 		if (body.contains("'")) return "";
-    		return body;
+		return body;
 	}
 
 	private static Instruction toInstruction(Integer loc, String line, int line_num) {
@@ -189,30 +215,32 @@ public class PassOne {
 			}
 
 			return new Instruction(
-					loc,
-					row[0],
-					row[1],
-					row.length > 2 ? row[2] : "",
-					row.length > 3 ? row[3] : ""
-			);
+			           loc,
+			           row[0],
+			           row[1],
+			           row.length > 2 ? row[2] : "",
+			           row.length > 3 ? row[3] : ""
+			       );
 		}
 
 		return new Instruction(
-				loc,
-				"",
-				row[0],
-				row.length > 1 ? row[1] : "",
-				row.length > 2 ? row[2] : ""
-		);
+		           loc,
+		           "",
+		           row[0],
+		           row.length > 1 ? row[1] : "",
+		           row.length > 2 ? row[2] : ""
+		       );
 	}
 
 	private ArrayList<Instruction> instructions() {
 		ArrayList<Instruction> structs = new ArrayList<>();
 
-		int i = 1; 
+		int i = 0; //source line number, incremented at the top of each read
 		try (BufferedReader reader = new BufferedReader(new FileReader(this.filename))) {
 			String line;
 			while ((line = reader.readLine()) != null) {
+				i++;
+
 				if (line.isBlank()) {
 					continue;
 				}
@@ -229,35 +257,33 @@ public class PassOne {
 		return structs;
 	}
 
-	public static void main(String[] args) {
-		PassOne pass = new PassOne(args[0]);
-		ArrayList<Instruction> instructions = pass.instructions();
-		pass.init_pass(instructions);
+	public boolean run() {
+		flags.clear();
 
-		ArrayList<String> flags = PassOne.flags;
+		ArrayList<Instruction> instructions = instructions();
+		init_pass(instructions);
 
 		if (flags.size() == 0) {
 			try (BufferedWriter writer = new BufferedWriter(new FileWriter("temp-file-loc/intmed.txt"))) {
 
-			for (Instruction struct : instructions) {
-				writer.write(String.format("%04x", struct.loc()).toUpperCase() +
-				"\t" + struct.label() +
-				"\t" + struct.instruction() +
-				"\t" + struct.params() +
-				"\t" + struct.comment());
-				writer.newLine();
-			}
+				for (Instruction struct : instructions) {
+					writer.write(String.format("%04x", struct.loc()).toUpperCase() +
+					             "\t" + struct.label() +
+					             "\t" + struct.instruction() +
+					             "\t" + struct.params() +
+					             "\t" + struct.comment());
+					writer.newLine();
+				}
+				System.out.println("---<Success>---");
+				return true;
 
 			} catch (IOException e) {
-
+				return false;
 			}
 
-			System.out.println("---<Success>---");
 		} else {
 			System.out.println("---<ERROR>---");
-			for (String struct : flags) {
-				System.out.println(struct);
-			}
-		}
+			return false;
+		}	
 	}
 }
