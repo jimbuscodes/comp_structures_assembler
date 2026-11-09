@@ -5,7 +5,9 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.List;
 
+import datastructs.LitTab;
 import datastructs.SymbolTable;
 
 import static datastructs.OpTab.OPTAB; //builds optab on call
@@ -23,6 +25,16 @@ public class PassOne {
 
 	public record Instruction(Integer loc, String label, String instruction, String params, String comment) {}
 
+	private List<LitTab.Literal> flushLiterals(ArrayList<Instruction> structs, int at, int locctr) {
+		List<LitTab.Literal> pool = LitTab.assignAddress(locctr);
+
+		for (LitTab.Literal lit : pool) {
+			structs.add(at++, new Instruction(lit.address, "*", lit.name, "", ""));
+		}
+
+		return pool;
+	}
+
 	private ArrayList<Instruction> init_pass(ArrayList<Instruction> structs) {
 		Instruction first_line = structs.get(0);
 
@@ -31,7 +43,7 @@ public class PassOne {
 		int LOCCTR;
 		int starting_address;
 
-		if (first_line.instruction().equals("START")) {
+		if (first_line.instruction().equalsIgnoreCase("START")) {
 			LOCCTR = Integer.parseInt(first_line.params(), 16); //parses its hex (base 16). True for wherever else this is used
 			starting_address = Integer.parseInt(first_line.params(), 16);
 			structs.set(0, new Instruction(LOCCTR, first_line.label(),
@@ -46,7 +58,7 @@ public class PassOne {
 		}
 
 		while ( i < structs.size() &&
-		        !structs.get(i).instruction().equals("END")) {
+		        !structs.get(i).instruction().equalsIgnoreCase("END")) {
 
 			/**Pass1 based off of book algorithm
 			 *
@@ -63,6 +75,9 @@ public class PassOne {
 					flags.add(String.format("%s at line %s", "<Duplicate Symbol Detected>", Integer.toString(i+1)));
 				}
 			}
+
+			//TODO: if line.params() starts with "=", register the literal with LitTab here
+			//      (needs LitTab's add method), otherwise the pool is always empty
 
 			String instruction = line.instruction().toUpperCase();
 
@@ -153,7 +168,19 @@ public class PassOne {
 					           );
 					break;
 				}
+				case "LTORG": {
+					structs.set(i, new Instruction(LOCCTR, line.label(), line.instruction(), line.params(), line.comment()));
 
+					// dump pending literals after the LTORG line
+					List<LitTab.Literal> pool = flushLiterals(structs, i + 1, LOCCTR);
+
+					for (LitTab.Literal lit : pool) {
+						LOCCTR += lit.length;
+					}
+
+					i += pool.size(); // skips over the inserted pool lines
+					break;
+				}
 				default: {
 					flags.add(String.format("%s at line %s", "<OP Value Not Detected>", Integer.toString(i+1)));
 					i++;
@@ -176,6 +203,13 @@ public class PassOne {
 
 		structs.set(i, new Instruction(LOCCTR, last_line.label(),
 		                               last_line.instruction(), last_line.params(), last_line.comment()));
+
+		//literals still pending at END get placed after the END line (book algorithm)
+		List<LitTab.Literal> pool = flushLiterals(structs, i + 1, LOCCTR);
+
+		for (LitTab.Literal lit : pool) {
+			LOCCTR += lit.length;
+		}
 
 		file_length = String.format("%04x", LOCCTR - starting_address).toUpperCase();
 
@@ -284,6 +318,6 @@ public class PassOne {
 		} else {
 			System.out.println("---<ERROR>---");
 			return false;
-		}	
+		}
 	}
 }
