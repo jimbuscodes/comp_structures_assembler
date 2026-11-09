@@ -5,7 +5,9 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.List;
 
+import datastructs.LitTab;
 import datastructs.SymbolTable;
 
 import static datastructs.OpTab.OPTAB; //builds optab on call
@@ -25,7 +27,17 @@ public class PassOne {
 
 	private ArrayList<Instruction> init_pass(ArrayList<Instruction> structs) {
 		Instruction first_line = structs.get(0);
+		
+		private List<LitTab.Literal> flushLiterals(ArrayList<Instruction> structs, int at, int locctr){
+		List<LitTab.Literal> pool = LitTab.assignAddress(locctr);
 
+		for (LitTab.Literal lit : pool){
+			structs.add(at++, new Instruction(lit.address, "*", lit.name, "", ""));
+		}
+
+		return pool;
+	}
+	
 		//initialized LOCCTR and starting address, will be determined when first instruction is read
 		int i = 1; //index set after the first line after starting address is determined
 		int LOCCTR;
@@ -135,7 +147,8 @@ public class PassOne {
 					            )
 					           );
 
-					if (Character.toUpperCase(params.charAt(0)) == 'X') {
+					
+							   if (Character.toUpperCase(params.charAt(0)) == 'X') {
 						LOCCTR += body.length() / 2;   // 2 hex digits per byte
 					} else {
 						LOCCTR += body.length();       // 1 byte per character
@@ -153,7 +166,19 @@ public class PassOne {
 					           );
 					break;
 				}
+				case "LTORG": {
+					// added for LTORG
+					structs.set(i, new Instruction(LOCCTR, line.label(), line.instruction(), line.params(), line.comment()));
+					// dump pending literals after LTORG line
+					List<LitTab.Literal> pool = flushLiterals(structs, i + 1, LOCCTR);
 
+					for (LitTab.Literal lit : pool){
+						LOCCTR += lit.length;
+					}
+
+					i += pool.size(); // skips over the inserted pool lines
+					break; 
+				}
 				default: {
 					flags.add(String.format("%s at line %s", "<OP Value Not Detected>", Integer.toString(i+1)));
 					i++;
@@ -284,6 +309,6 @@ public class PassOne {
 		} else {
 			System.out.println("---<ERROR>---");
 			return false;
-		}	
+		}
 	}
 }
