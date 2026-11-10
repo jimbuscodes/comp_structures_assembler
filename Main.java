@@ -13,13 +13,16 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
+import java.util.ArrayList;
+
 public class Main extends JFrame {
     String inFile;
+    PassOne passOne;
     
     Main(String inFile) {
         this.inFile = inFile;
 
-        PassOne passOne = new PassOne(inFile);
+        passOne = new PassOne(inFile);
 
         boolean isSuccess = passOne.run();
 
@@ -40,11 +43,10 @@ public class Main extends JFrame {
         
         JPanel intermediate_pane = makeIntermediate(file_size); 
 
+        JPanel errors_pane = makeErrorPane();
+
         JPanel object_code = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         object_code.add(makeSquare(machine_code, new Dimension(375 * 2, 200), "Object Code"));
-
-        JPanel errors_pane = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
-        errors_pane.add(makeSquare(errors, new Dimension(175, 400), "Errors"));
 
         JPanel file_wrapper = new JPanel(new GridLayout(1,2));
         file_wrapper.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
@@ -120,6 +122,23 @@ public class Main extends JFrame {
             pane.add(makeSquare(intermediate_file, size, "Intermediate File"));
             return pane;
         }
+    }
+
+    private JPanel makeErrorPane(){
+        Dimension dim = new Dimension(275, 400);
+        ArrayList<String> flags = PassOne.flags;
+
+        JPanel error_pane = new JPanel();
+
+        JTextArea errors = new JTextArea();
+        errors.setEditable(false);
+
+        for (String str: flags){
+            errors.append(str + "\n");
+        }
+
+        error_pane.add(makeSquare(errors, dim, "Errors"));
+        return error_pane; 
     }
 
     //jswing helpers

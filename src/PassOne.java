@@ -93,7 +93,7 @@ public class PassOne {
 
 				switch (instruction) {
 
-				case "WORD": {
+				case "WORD", "USE": {
 					structs.set(i, new Instruction(LOCCTR, line.label(),
 					                               line.instruction(), line.params(), line.comment()));
 
@@ -155,7 +155,7 @@ public class PassOne {
 					}
 					break;
 				}
-				case "BASE": {
+				case "BASE", "EXTDEF", "EXTREF", "EQU": {
 					structs.set(i, new Instruction(
 					                LOCCTR,
 					                line.label(),
@@ -315,7 +315,17 @@ public class PassOne {
 
 		} else {
 			System.out.println("---<ERROR>---");
+
+			for (String str: flags) {
+				IO.print(str + "\n"); 
+			}
 			return false;
 		}
 	}
 }
+
+/** 
+ * 
+ * CSEC
+ * 
+*/
