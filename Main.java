@@ -154,7 +154,7 @@ public class Main extends JFrame {
 
     public static void main(String[] args) {
         try {
-            Main app = new Main(args[0]);
+            new Main(args[0]);
         } catch (IndexOutOfBoundsException e) {
             System.out.println("ERROR: file not passed through");
         }

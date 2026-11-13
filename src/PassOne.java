@@ -191,12 +191,7 @@ public class PassOne {
 			i++;		
 		}
 
-		//loop exited by running off the end of the file without seeing END
-		if (i >= structs.size()) {
-			flags.add("<Missing END>");
-			return structs;
-		}
-
+		//loop exited by running off the end of the file without seeing EN
 		Instruction last_line = structs.get(i);
 
 		structs.set(i, new Instruction(LOCCTR, last_line.label(),
