@@ -8,12 +8,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
-import java.util.List;
-
-import datastructs.LitTab;
-import datastructs.SymbolTable;
-
-import static datastructs.OpTab.OPTAB; //builds optab on call
+import java.util.List; 
 
 public class PassOne {
 
@@ -92,7 +87,7 @@ public class PassOne {
 
 				switch (instruction) {
 
-				case "WORD": {
+				case "WORD", "USE": {
 					structs.set(i, new Instruction(LOCCTR, line.label(),
 					                               line.instruction(), line.params(), line.comment()));
 
@@ -154,7 +149,7 @@ public class PassOne {
 					}
 					break;
 				}
-				case "BASE": {
+				case "BASE", "EXTDEF", "EXTREF", "EQU": {
 					structs.set(i, new Instruction(
 					                LOCCTR,
 					                line.label(),
@@ -201,11 +196,12 @@ public class PassOne {
 				}
 			}
 
-			i++; //advance to next line (error paths above increment and continue on their own)
+			i++;		
 		}
 
 		//loop exited by running off the end of the file without seeing END
 		if (i >= structs.size()) {
+			flags.add("<Missing END>");
 			return structs;
 		}
 
@@ -307,7 +303,7 @@ public class PassOne {
 		ArrayList<Instruction> instructions = instructions();
 		init_pass(instructions);
 
-		if (flags.size() == 0) {
+		if (flags.isEmpty()) {
 			try (BufferedWriter writer = new BufferedWriter(new FileWriter("temp-file-loc/intmed.txt"))) {
 
 				for (Instruction struct : instructions) {
@@ -326,9 +322,13 @@ public class PassOne {
 			}
 
 		} else {
-			System.out.println("---<ERROR>---");
-			return false;
 			return false; //display errors in Main
 		}
 	}
 }
+
+/** 
+ * 
+ * CSEC
+ * 
+*/
