@@ -8,7 +8,12 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
-import java.util.List; //builds optab on call
+import java.util.List;
+
+import datastructs.LitTab;
+import datastructs.SymbolTable;
+
+import static datastructs.OpTab.OPTAB; //builds optab on call
 
 public class PassOne {
 
@@ -322,11 +327,8 @@ public class PassOne {
 
 		} else {
 			System.out.println("---<ERROR>---");
-
-			for (String str: flags) {
-				IO.print(str + "\n"); 
-			}
 			return false;
+			return false; //display errors in Main
 		}
 	}
 }
