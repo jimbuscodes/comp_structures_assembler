@@ -1,5 +1,5 @@
 import datastructs.LitTab;
-import static datastructs.OpTab.OPTAB;
+import static datastructs.OpTab.OPTAB; //static reference; initializes upon call
 import datastructs.SymbolTable;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -8,16 +8,16 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
-import java.util.List; //builds optab on call
+import java.util.List; 
 
 public class PassOne {
 
 	SymbolTable symbolTable = new SymbolTable();
 	String filename;
-	String file_length;
-	public static ArrayList<String> flags = new ArrayList<>(); //initialize when the error is caught
+	public static String file_length;
+	public static ArrayList<String> flags = new ArrayList<>();
 
-	PassOne(String filename) {
+	public PassOne(String filename) {
 		this.filename = filename;
 	}
 
@@ -57,12 +57,6 @@ public class PassOne {
 
 		while ( i < structs.size() &&
 		        !structs.get(i).instruction().equalsIgnoreCase("END")) {
-
-			/**Pass1 based off of book algorithm
-			 *
-			 *  NEED: Program should not crash until the end. This was started with an ArrayList but was never finished
-			 * Should be handled at every try-catch
-			*/
 
 			Instruction line = structs.get(i);
 
@@ -167,7 +161,10 @@ public class PassOne {
 					break;
 				}
 				case "LTORG": {
-					structs.set(i, new Instruction(LOCCTR, line.label(), line.instruction(), line.params(), line.comment()));
+					structs.set(i, new Instruction(LOCCTR, 
+					line.label(), line.instruction(), 
+					line.params(), 
+					line.comment()));
 
 					// dump pending literals after the LTORG line
 					List<LitTab.Literal> pool = flushLiterals(structs, i + 1, LOCCTR);
@@ -179,6 +176,17 @@ public class PassOne {
 					i += pool.size(); // skips over the inserted pool lines
 					break;
 				}
+
+				case "CSECT" : {
+					structs.set(i, new Instruction(LOCCTR, 
+					line.label(), line.instruction(), 
+					line.params(), 
+					line.comment()));
+
+					LOCCTR = 0; 
+					break;
+				}
+				
 				default: {
 					flags.add(String.format("%s at line %s", "<OP Value Not Detected>", Integer.toString(i+1)));
 					i++;
@@ -307,19 +315,14 @@ public class PassOne {
 					writer.newLine();
 				}
 				System.out.println("---<Success>---");
-				return true;
+				return true; //exit gracefully
 
 			} catch (IOException e) {
-				return false;
+				IO.print("Error: Unable to locate: " + this.filename); return false; 
 			}
 
 		} else {
-			System.out.println("---<ERROR>---");
-
-			for (String str: flags) {
-				IO.print(str + "\n"); 
-			}
-			return false;
+			return false; //display errors in Main
 		}
 	}
 }

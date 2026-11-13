@@ -6,14 +6,13 @@ import java.awt.GridLayout;
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
+import java.util.ArrayList;
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
-
-import java.util.ArrayList;
 
 public class Main extends JFrame {
     String inFile;
@@ -25,8 +24,7 @@ public class Main extends JFrame {
         passOne = new PassOne(inFile);
 
         boolean isSuccess = passOne.run();
-
-        IO.print(isSuccess);
+        
         //frame params
         JTextArea intermediate = new JTextArea();
         intermediate.setEditable(false);
@@ -68,7 +66,7 @@ public class Main extends JFrame {
         wrapper.add(error_panel, BorderLayout.EAST); 
 
         add(wrapper); 
-        setTitle("Object Code Generation");
+        setTitle("Object Code Generation Simulator");
         setResizable(false);
         pack(); 
         setLocationRelativeTo(null);
