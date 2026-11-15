@@ -15,11 +15,12 @@ import static datastructs.OpTab.OPTAB;
 
 public class PassTwo {
 
-    static final String INTERMEDIATE = ""; // intermediate file location
-	static final String OBJECT_FILE  = ""; // object file location
-	static final String LISTING_FILE = ""; // listing file location
+    static final String INTERMEDIATE = ""; // intermediate file location (need to add)
+	static final String OBJECT_FILE  = ""; // object file location (need to add)
+	static final String LISTING_FILE = ""; // listing file location (need to add)
     static final int MAX_TEXT_BYTES = 30;  // 60 hex char per text record
 
+    // register name to number mapping
     static final Map<String, Integer> REGS = Map.of("A", 0, "X", 1, "L", 2, "B", 3, "S", 4, "T", 5, "F", 6, "PC", 8, "SW", 9);
 
     public static ArrayList<String> flags = new ArrayList<>();
@@ -273,25 +274,25 @@ public class PassTwo {
 			}
 		}
 
-        int opni = (info.op_code() & 0xFC) | (n << 1) | i;
-		int xbpe = (x << 3) | (b << 2) | (p << 1) | e;
+        int opni = (info.op_code() & 0xFC) | (n << 1) | i; // set n/i bits
+		int xbpe = (x << 3) | (b << 2) | (p << 1) | e; // set x/b/p/e bits
  
-		if (extended) return String.format("%02X%X%05X", opni, xbpe, disp);
-		return String.format("%02X%X%03X", opni, xbpe, disp);
+		if (extended) return String.format("%02X%X%05X", opni, xbpe, disp); // 20-bit disp
+		return String.format("%02X%X%03X", opni, xbpe, disp); // 12-bit disp
 	}
  
     // convert a WORD instruction to hex, resolving symbols if necessary
 	private String wordHex(PassOne.Instruction ins) {
 		String params = ins.params();
 		try {
-			return String.format("%06X", Integer.parseInt(params) & 0xFFFFFF);
+			return String.format("%06X", Integer.parseInt(params) & 0xFFFFFF); // 24-bit word
 		} catch (NumberFormatException ex) {
 			Integer addr = symbolTable.getAddress(params);
 			if (addr == null) {
-				flag("Invalid WORD Operand", ins);
+				flag("Invalid WORD Operand", ins); // undefined symbol
 				return "";
 			}
-			return String.format("%06X", addr & 0xFFFFFF);
+			return String.format("%06X", addr & 0xFFFFFF); // 24-bit word
 		}
 	}
 
@@ -308,17 +309,17 @@ public class PassTwo {
  
 	private void flushText() {
 		if (textBuf.length() == 0) return;
-		objectLines.add(String.format("T^%06X^%02X^%s", textStart, textBuf.length() / 2, textBuf));
+		objectLines.add(String.format("T^%06X^%02X^%s", textStart, textBuf.length() / 2, textBuf)); // length in bytes
 		textBuf.setLength(0);
 	}
  
 	private void addListing(PassOne.Instruction ins, String obj) {
 		listing.add(String.format("%04X  %-8s %-8s %-18s %s",
-			ins.loc(), ins.label(), ins.instruction(), ins.params(), obj));
+			ins.loc(), ins.label(), ins.instruction(), ins.params(), obj)); // loc, label, instruction, params, object code
 	}
  
 	private void flag(String message, PassOne.Instruction ins) {
-		flags.add(String.format("<%s> at loc %04X", message, ins.loc()));
+		flags.add(String.format("<%s> at loc %04X", message, ins.loc())); // add to error flags
 	}
 
     // main entry point
