@@ -201,7 +201,6 @@ public class PassOne {
 
 		//loop exited by running off the end of the file without seeing END
 		if (i >= structs.size()) {
-			flags.add("<Missing END>");
 			return structs;
 		}
 
