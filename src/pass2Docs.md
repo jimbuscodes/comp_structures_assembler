@@ -223,11 +223,28 @@ java PassTwo path/to/intmed.txt
 ```
 
 If no argument is supplied, `PassTwo` uses the `INTERMEDIATE` constant.
-Before using the standalone entry point, configure `INTERMEDIATE`,
-`OBJECT_FILE`, and `LISTING_FILE` in [`PassTwo.java`](./PassTwo.java).
-These constants are currently empty strings in the source. The program creates
-the listing path's parent directory and writes the object file only after a
-successful assembly.
+The current object-file path is the relative path `out/object.txt`.
+`LISTING_FILE` and the default `INTERMEDIATE` path are still configurable
+constants in [`PassTwo.java`](./PassTwo.java). The standalone `main` method
+creates the listing path's parent directory and writes the object file only
+after a successful assembly.
+
+## GUI integration
+
+The GUI in [`Main.java`](../Main.java) runs pass two automatically after pass
+one succeeds:
+
+1. Pass one reads the selected source file.
+2. Pass one creates `temp-file-loc` when necessary and writes
+   `temp-file-loc/intmed.txt`.
+3. Pass two reads that intermediate file.
+4. The generated object records are displayed in the **Object Code** text
+   area.
+
+Pass-two errors are added to the GUI error panel, and object code is displayed
+only when pass two completes without errors. The GUI uses the relative paths
+`temp-file-loc/intmed.txt` and `out/object.txt`, so it should be launched with
+the project root as the working directory.
 
 ## Important implementation notes
 

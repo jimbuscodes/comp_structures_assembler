@@ -15,8 +15,8 @@ import static datastructs.OpTab.OPTAB;
 
 public class PassTwo {
 
-    static final String INTERMEDIATE = ""; // intermediate file location (need to add)
-	static final String OBJECT_FILE  = ""; // object file location (need to add)
+    static final String INTERMEDIATE = ""; // intermediate file location
+	static final String OBJECT_FILE  = "out/object.txt"; // object file location (need to add)
 	static final String LISTING_FILE = ""; // listing file location (need to add)
     static final int MAX_TEXT_BYTES = 30;  // 60 hex char per text record
 

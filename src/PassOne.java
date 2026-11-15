@@ -7,6 +7,8 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List; 
 
@@ -304,8 +306,14 @@ public class PassOne {
 		init_pass(instructions);
 
 		if (flags.isEmpty()) {
-			try (BufferedWriter writer = new BufferedWriter(new FileWriter("temp-file-loc/intmed.txt"))) {
+			try {
+				Files.createDirectories(Path.of("temp-file-loc"));
+			} catch (IOException e) {
+				System.out.println("Error: Unable to create intermediate-file directory");
+				return false;
+			}
 
+			try (BufferedWriter writer = new BufferedWriter(new FileWriter("temp-file-loc/intmed.txt"))) {
 				for (Instruction struct : instructions) {
 					writer.write(String.format("%04x", struct.loc()).toUpperCase() +
 					             "\t" + struct.label() +
@@ -318,7 +326,7 @@ public class PassOne {
 				return true; //exit gracefully
 
 			} catch (IOException e) {
-				IO.print("Error: Unable to locate: " + this.filename); return false; 
+				System.out.print("Error: Unable to locate: " + this.filename); return false;
 			}
 
 		} else {
