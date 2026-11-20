@@ -305,7 +305,7 @@ public class PassOne {
 
 	public boolean run() {
 		flags.clear();
-		symbolTable.SYMTAB.clear();
+		SymbolTable.SYMTAB.clear();
 		LitTab.LITTAB.clear();
 
 		ArrayList<Instruction> instructions = instructions();
