@@ -19,6 +19,8 @@ public class PassOne {
 	public static String file_length;
 	public static ArrayList<String> flags = new ArrayList<>();
 
+	ArrayList<SymbolTable> tabs = new ArrayList<>();
+
 	public PassOne(String filename) {
 		this.filename = filename;
 	}
@@ -188,6 +190,9 @@ public class PassOne {
 					line.label(), line.instruction(), 
 					line.params(), 
 					line.comment()));
+
+					tabs.add(symbolTable);
+					symbolTable = new SymbolTable(); 
 
 					LOCCTR = 0; 
 					break;

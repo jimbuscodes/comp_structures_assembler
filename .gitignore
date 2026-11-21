@@ -17,4 +17,4 @@
 /out
 
 #intermediate location
-/temp-file-loc
+/temp-file-loc/*.txt
