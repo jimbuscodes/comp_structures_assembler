@@ -1,6 +1,5 @@
 package datastructs;
 
-import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -49,7 +48,37 @@ public class MacroProcessor {
         String[] arguments = argumentText.isEmpty() ? new String[0] : argumentText.split("\\s*, \\s*");
         Map<String, String> argTab = new HashMap<>();
         String[] parameters = prototype.substring(prototype.indexOf(' ') + 1).trim().split("\\s*,\\s*");
+
+        for (int i = 0; i < parameters.length && i < arguments.length; i++) {
+            argTab.put(parameters[i].trim(), arguments[i].trim());
+        }
+
+        expandedFile.write(". " + macroInvocation);
+        expandedFile.newLine();
+
+        for (int i = 1; i < deftab.size(); i++) {
+            String expandedLine = getLine(deftab.get(i), argTab);
+            expandedFile.write(expandedLine);
+            expandedFile.newLine();
+        }
     }
+
+    private String getLine(
+        String line,
+        Map<String, String> argTab) {
+
+        String processedLine = line;
+
+        for (Map.Entry<String, String> argument : argTab.entrySet()) {
+            processedLine = processedLine.replace(
+                    argument.getKey(),
+                    argument.getValue()
+            );
+        }
+
+        return processedLine;
+    }
+
     public static void main(String[] args) {
     }
 }
