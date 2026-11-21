@@ -487,7 +487,17 @@ public class PassTwo {
 			LitTab.Literal lit = LitTab.parse(operand);
 			Integer addr = lit == null ? null : resolveLiteral(lit.name, ins.loc());
 			if (addr == null) { flag("Undefined Literal " + operand, ins); isConstant = true; }
-			else target = addr;
+			else {
+				target = addr;
+				int pcRel = target - (ins.loc() + 3);
+				boolean baseAddressable = base != null
+				        && target - base >= 0
+				        && target - base <= 4095;
+				if (!extended && (pcRel < -2048 || pcRel > 2047) && !baseAddressable) {
+					extended = true;
+					e = 1;
+				}
+			}
 		} else if (operand.matches("-?\\d+")) {
 			try {
 				target = Integer.parseInt(operand);
@@ -495,6 +505,34 @@ public class PassTwo {
 			} catch (NumberFormatException exception) {
 				flag("Invalid Operand " + operand, ins);
 				isConstant = true;
+			}
+		} else if (operand.contains("*") || operand.contains("+") || operand.contains("-")) {
+			List<ExpressionTerm> terms = parseExpression(operand);
+			if (terms == null) {
+				flag("Undefined Symbol " + operand, ins);
+				isConstant = true;
+			} else {
+				isConstant = true;
+				for (ExpressionTerm term : terms) {
+					if (term.name().equals("*")) {
+						target += term.sign() * ins.loc();
+						isConstant = false;
+					} else if (term.name().matches("-?\\d+")) {
+						target += term.sign() * Integer.parseInt(term.name());
+					} else {
+						Integer address = symbolTable.getAddress(term.name());
+						if (address == null) {
+							flag("Undefined Symbol " + term.name(), ins);
+							target = 0;
+							isConstant = true;
+							break;
+						}
+						target += term.sign() * address;
+						if (!currentSection.absoluteEqus.contains(term.name())) {
+							isConstant = false;
+						}
+					}
+				}
 			}
 		} else {
 			Integer addr = symbolTable.getAddress(operand);
