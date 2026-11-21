@@ -10,10 +10,14 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List; 
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class PassOne {
 
@@ -24,11 +28,128 @@ public class PassOne {
 
 	ArrayList<SymbolTable> tabs = new ArrayList<>();
 
+	private record MacroDef(String[] params, List<Instruction> body) {}
+	private final HashMap<String, MacroDef> macros = new HashMap<>();
+	private static final Pattern MACRO_PARAM = Pattern.compile("&\\w+");
+	private static final int MAX_MACRO_DEPTH = 50;
+
 	public PassOne(String filename) {
 		this.filename = filename;
 	}
 
 	public record Instruction(Integer loc, String label, String instruction, String params, String comment) {}
+
+	private ArrayList<Instruction> expandMacros(ArrayList<Instruction> source) {
+		ArrayList<Instruction> out = new ArrayList<>();
+		int i = 0;
+
+		while (i < source.size()) {
+			Instruction line = source.get(i);
+
+			if (line.instruction().equalsIgnoreCase("MACRO")) {
+				// expected format: NAME MACRO &A,&B
+				String name = line.label();
+				String[] params = line.params().isEmpty() ? new String[0] : line.params().split(",");
+				List<Instruction> body = new ArrayList<>();
+				int j = i + 1;
+				boolean ended = false;
+
+				while (j < source.size()) {
+					Instruction next = source.get(j);
+					String op = next.instruction().toUpperCase();
+					if (op.equals("MEND")) {
+						ended = true;
+						break;
+					}
+					if (op.equals("MACRO")) {
+						break; // nested definitions are not supported
+					}
+					body.add(next);
+					j++;
+				}
+
+				if (!ended || name.isEmpty()) {
+					flags.add(String.format("%s at line %s", "<Invalid Macro Definition>", Integer.toString(i + 1)));
+					i = Math.max(j, i + 1);
+					continue;
+				}
+				if (macros.containsKey(name)) {
+					flags.add(String.format("%s at line %s", "<Duplicate Macro Detected>", Integer.toString(i + 1)));
+				} else {
+					macros.put(name, new MacroDef(params, body));
+				}
+				i = j + 1; // skip past MEND, the definition produces no output
+				continue;
+			}
+
+			if (macros.containsKey(line.instruction())) {
+				out.addAll(expandCall(line, i + 1, 0));
+			} else {
+				out.add(line);
+			}
+			i++;
+		}
+		return out;
+	}
+
+	private List<Instruction> expandCall(Instruction call, int lineNumber, int depth) {
+		List<Instruction> result = new ArrayList<>();
+		if (depth > MAX_MACRO_DEPTH) {
+			flags.add(String.format("%s at line %s", "<Recursive Macro Expansion>", Integer.toString(lineNumber)));
+			return result;
+		}
+
+		MacroDef def = macros.get(call.instruction());
+		String[] args = call.params().isEmpty() ? new String[0] : call.params().split(",", -1);
+
+		Map<String, String> argTab = new HashMap<>();
+		for (int k = 0; k < def.params().length; k++) {
+			argTab.put(def.params()[k].trim(), k < args.length ? args[k].trim() : "");
+		}
+
+		for (int k = 0; k < def.body().size(); k++) {
+			Instruction b = def.body().get(k);
+			String label = substitute(b.label(), argTab);
+
+			if (k == 0 && !call.label().isEmpty()) {
+				// a label on the invocation goes on the first expanded line
+				if (label.isEmpty()) {
+					label = call.label();
+				} else {
+					flags.add(String.format("%s at line %s", "<Macro Label Conflict>", Integer.toString(lineNumber)));
+				}
+			}
+
+			Instruction line = new Instruction(null, label,
+			                                   substitute(b.instruction(), argTab),
+			                                   substitute(b.params(), argTab),
+			                                   substitute(b.comment(), argTab));
+
+			if (macros.containsKey(line.instruction())) {
+				result.addAll(expandCall(line, lineNumber, depth + 1));
+			} else {
+				result.add(line);
+			}
+		}
+
+		if (def.body().isEmpty() && !call.label().isEmpty()) {
+			flags.add(String.format("%s at line %s", "<Macro Label Conflict>", Integer.toString(lineNumber)));
+		}
+		return result;
+	}
+
+	// single pass: each &PARAM is replaced once and replacements are never re-scanned
+	private String substitute(String text, Map<String, String> argTab) {
+		Matcher m = MACRO_PARAM.matcher(text);
+		StringBuilder out = new StringBuilder();
+		while (m.find()) {
+			m.appendReplacement(out, Matcher.quoteReplacement(argTab.getOrDefault(m.group(), m.group())));
+		}
+		m.appendTail(out);
+		return out.toString();
+	}
+
+	// -------------------------------------------------------------- literals
 
 	private List<LitTab.Literal> flushLiterals(
 	    ArrayList<Instruction> structs,
@@ -475,7 +596,6 @@ public class PassOne {
 		}
 
 		if (i >= structs.size()) {
-			LOCCTR = currentBlock.LOCCTR;
 			flushAllLiterals(structs, instructionBlocks, structs.size(), activeBlocks);
 			int sectionLength = finalizeSection(
 			    structs, instructionBlocks, activeBlocks, symbolLocations,
@@ -584,11 +704,15 @@ public class PassOne {
 	public boolean run() {
 		flags.clear();
 		tabs.clear();
+		macros.clear();
 		symbolTable.clear();
 
 		LitTab.LITTAB.clear();
 
-		ArrayList<Instruction> instructions = instructions();
+		ArrayList<Instruction> instructions = expandMacros(instructions());
+		if (!flags.isEmpty() || instructions.isEmpty()) {
+			return false; //display errors in Main
+		}
 		init_pass(instructions);
 
 		if (flags.isEmpty()) {
