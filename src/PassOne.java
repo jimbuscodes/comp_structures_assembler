@@ -125,6 +125,19 @@ public class PassOne {
 			                                   substitute(b.params(), argTab),
 			                                   substitute(b.comment(), argTab));
 
+			String expandedOp = line.instruction();
+			String expandedParams = line.params().trim();
+			if (!expandedOp.startsWith("+") && expandedParams.startsWith("=")) {
+				String mnemonic = expandedOp.toUpperCase();
+				var opInfo = OPTAB.get(mnemonic);
+				if (opInfo != null && opInfo.format() == 3) {
+					line = new Instruction(null, line.label(),
+					                       "+" + expandedOp,
+					                       line.params(),
+					                       line.comment());
+				}
+			}
+
 			if (macros.containsKey(line.instruction())) {
 				result.addAll(expandCall(line, lineNumber, depth + 1));
 			} else {

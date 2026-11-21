@@ -496,6 +496,34 @@ public class PassTwo {
 				flag("Invalid Operand " + operand, ins);
 				isConstant = true;
 			}
+		} else if (operand.contains("*") || operand.contains("+") || operand.contains("-")) {
+			List<ExpressionTerm> terms = parseExpression(operand);
+			if (terms == null) {
+				flag("Undefined Symbol " + operand, ins);
+				isConstant = true;
+			} else {
+				isConstant = true;
+				for (ExpressionTerm term : terms) {
+					if (term.name().equals("*")) {
+						target += term.sign() * ins.loc();
+						isConstant = false;
+					} else if (term.name().matches("-?\\d+")) {
+						target += term.sign() * Integer.parseInt(term.name());
+					} else {
+						Integer address = symbolTable.getAddress(term.name());
+						if (address == null) {
+							flag("Undefined Symbol " + term.name(), ins);
+							target = 0;
+							isConstant = true;
+							break;
+						}
+						target += term.sign() * address;
+						if (!currentSection.absoluteEqus.contains(term.name())) {
+							isConstant = false;
+						}
+					}
+				}
+			}
 		} else {
 			Integer addr = symbolTable.getAddress(operand);
 			if (addr != null) {
