@@ -83,6 +83,8 @@ public class PassTwo {
 
     // main pass 2 logic
     public void run() {
+		SymbolTable.SYMTAB.clear();
+		LitTab.LITTAB.clear();
 		ArrayList<PassOne.Instruction> lines = readIntermediate();
 		if (lines.isEmpty()) {
 			flags.add("<Empty Intermediate File>");

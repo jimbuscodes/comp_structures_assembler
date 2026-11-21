@@ -1,4 +1,5 @@
 public class RunTests {
+    
     public static void main() {
         String[] files = {"basic", "control_section", "functions", "literals", "macros", "prog_blocks"};
         String ext = ".txt";

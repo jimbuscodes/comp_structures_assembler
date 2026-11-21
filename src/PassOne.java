@@ -70,10 +70,14 @@ public class PassOne {
 				}
 			}
 
-			//TODO: if line.params() starts with "=", register the literal with LitTab here
-			//      (needs LitTab's add method), otherwise the pool is always empty
-
 			String instruction = line.instruction().toUpperCase();
+			String operand = line.params();
+			if (operand.startsWith("=")) {
+				String literal = operand;
+				int comma = literal.indexOf(',');
+				if (comma >= 0) literal = literal.substring(0, comma);
+				LitTab.add(literal);
+			}
 
 			boolean isExtended = instruction.startsWith("+");
 			String mnemonic = isExtended ? instruction.substring(1) : instruction; //checks for SIC/XE extended format -- else: returns mnemonic instruction as is
@@ -211,8 +215,8 @@ public class PassOne {
 		structs.set(i, new Instruction(LOCCTR, last_line.label(),
 		                               last_line.instruction(), last_line.params(), last_line.comment()));
 
-		//literals still pending at END get placed after the END line (book algorithm)
-		List<LitTab.Literal> pool = flushLiterals(structs, i + 1, LOCCTR);
+		//literals pending at END are placed immediately before the END line
+		List<LitTab.Literal> pool = flushLiterals(structs, i, LOCCTR);
 
 		for (LitTab.Literal lit : pool) {
 			LOCCTR += lit.length;
@@ -300,6 +304,8 @@ public class PassOne {
 
 	public boolean run() {
 		flags.clear();
+		SymbolTable.SYMTAB.clear();
+		LitTab.LITTAB.clear();
 
 		ArrayList<Instruction> instructions = instructions();
 		init_pass(instructions);

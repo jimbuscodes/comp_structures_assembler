@@ -46,8 +46,7 @@ public final class LitTab {
             }
 
             String hex = body.toUpperCase();
-            
-            return new Literal("=C'" + body + "'", hex.toString(), hex.length() / 2);
+            return new Literal("=X'" + body.toUpperCase() + "'", hex, hex.length() / 2);
         }
 
         StringBuilder hex = new StringBuilder();
