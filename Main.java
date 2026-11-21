@@ -32,6 +32,20 @@ public class Main extends JFrame {
         JTextArea machine_code = new JTextArea();
         machine_code.setEditable(false);
 
+        //run pass two if pass one is successful
+        if (isSuccess) {
+            PassTwo.flags.clear();
+            PassTwo passTwo = new PassTwo("temp-file-loc/intmed.txt");
+            passTwo.run();
+
+            if (PassTwo.flags.isEmpty()) {
+                machine_code.setText(String.join(System.lineSeparator(), passTwo.objectLines));
+            } else {
+                PassOne.flags.addAll(PassTwo.flags);
+                isSuccess = false;
+            }
+        }
+
         JTextArea errors = new JTextArea();
         errors.setEditable(false);
 
@@ -52,18 +66,15 @@ public class Main extends JFrame {
         file_wrapper.add(file_pane);
         file_wrapper.add(intermediate_pane);
 
-        JPanel main_panel = new JPanel(new BorderLayout()); 
-        main_panel.add(file_wrapper, BorderLayout.WEST);
-        main_panel.add(object_code, BorderLayout.SOUTH);
-        main_panel.add(errors_pane, BorderLayout.EAST);
-        
-        JPanel error_panel = new JPanel(); 
-        error_panel.add(errors_pane);
-        error_panel.setVisible(!isSuccess);
+        JPanel main_panel = new JPanel(new BorderLayout());
+        main_panel.add(file_wrapper, BorderLayout.NORTH);
+        main_panel.add(object_code, BorderLayout.CENTER);
 
-        JPanel wrapper = new JPanel(); 
-        wrapper.add(main_panel);
-        wrapper.add(error_panel, BorderLayout.EAST); 
+        JPanel wrapper = new JPanel(new BorderLayout());
+        wrapper.add(main_panel, BorderLayout.CENTER);
+        if (!isSuccess) {
+            wrapper.add(errors_pane, BorderLayout.EAST);
+        }
 
         add(wrapper); 
         setTitle("Object Code Generation Simulator");
