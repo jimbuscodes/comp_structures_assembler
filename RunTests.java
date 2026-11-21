@@ -3,8 +3,8 @@ import java.util.Set;
 public class RunTests {
     
     public static void main(String[] args) {
-        String[] files = {"basic", "control_section", "functions", "literals", "macros", "prog_blocks"};
-        Set<String> passTwoFiles = Set.of("basic", "control_section", "functions", "literals", "prog_blocks");
+        String[] files = {"basic", "comprehensive", "control_section", "functions", "literals", "macros", "prog_blocks"};
+        Set<String> passTwoFiles = Set.of("basic", "comprehensive", "control_section", "functions", "literals", "prog_blocks");
         String ext = ".txt";
         String directory = "tests/";
 

@@ -402,7 +402,7 @@ public class PassOne {
 					          : body.length();
 					break;
 				}
-				case "BASE", "EXTDEF", "EXTREF": {
+				case "BASE", "NOBASE", "EXTDEF", "EXTREF": {
 					structs.set(i, new Instruction(LOCCTR, line.label(),
 					                               line.instruction(), line.params(), line.comment()));
 					break;
