@@ -5,7 +5,11 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 // datastructs
 import datastructs.LitTab;
@@ -25,8 +29,30 @@ public class PassTwo {
 
     public static ArrayList<String> flags = new ArrayList<>();
  
-	final SymbolTable symbolTable = new SymbolTable();
+	private static final class ControlSection {
+		final String name;
+		final int start;
+		final ArrayList<PassOne.Instruction> lines = new ArrayList<>();
+		final SymbolTable symbols = new SymbolTable();
+		final LinkedHashMap<String, List<Integer>> literals = new LinkedHashMap<>();
+		final ArrayList<String> externalDefinitions = new ArrayList<>();
+		final ArrayList<String> externalReferences = new ArrayList<>();
+		final LinkedHashMap<String, String> equExpressions = new LinkedHashMap<>();
+		final Set<String> absoluteEqus = new HashSet<>();
+		int length;
+
+		ControlSection(String name, int start) {
+			this.name = name;
+			this.start = start;
+		}
+	}
+
+	private record ExpressionTerm(String name, int sign) {}
+
+	SymbolTable symbolTable = new SymbolTable();
 	final String intermediateFile;
+	private ControlSection currentSection;
+	private Map<String, Integer> externalReferenceNumbers = Map.of();
  
 	final ArrayList<String> objectLines = new ArrayList<>();
 	final ArrayList<String> modRecords = new ArrayList<>();
@@ -42,125 +68,342 @@ public class PassTwo {
 		this.intermediateFile = intermediateFile;
 	}
 
-    // Read the intermediate file and build the symbol table and literal table.
-    private ArrayList<PassOne.Instruction> readIntermediate() {
+	private ArrayList<ControlSection> readIntermediate() {
 		ArrayList<PassOne.Instruction> lines = new ArrayList<>();
- 
+
 		try (BufferedReader reader = new BufferedReader(new FileReader(intermediateFile))) {
 			String line;
 			while ((line = reader.readLine()) != null) {
 				if (line.isBlank()) continue;
- 
-				String[] f = line.split("\t", -1); // keep empty fields
-				if (f.length < 5) {
+
+				String[] fields = line.split("\t", -1);
+				if (fields.length < 5) {
 					flags.add("<Malformed Intermediate Line> " + line);
 					continue;
 				}
- 
-				int loc = Integer.parseInt(f[0], 16);
-				var ins = new PassOne.Instruction(loc, f[1], f[2], f[3], f[4]);
-				lines.add(ins);
- 
-				if (f[1].equals("*")) {
-					LitTab.Literal lit = LitTab.parse(f[2]);
-					if (lit != null) {
-						lit.address = loc;
-						LitTab.LITTAB.put(lit.name, lit);
-					}
-				} else if (!f[1].isEmpty()) {
-                    try {
-						symbolTable.addSymbol(f[1], loc);
-					} catch (IllegalArgumentException e) {
-						// duplicates were already flagged in pass 1
-					}
+
+				try {
+					int loc = Integer.parseInt(fields[0], 16);
+					lines.add(new PassOne.Instruction(loc, fields[1], fields[2], fields[3], fields[4]));
+				} catch (NumberFormatException e) {
+					flags.add("<Malformed Intermediate Location> " + line);
 				}
 			}
 		} catch (IOException e) {
 			throw new UncheckedIOException("Unable to read intermediate file: " + intermediateFile, e);
 		}
-		return lines;
+
+		ArrayList<ControlSection> sections = new ArrayList<>();
+		ControlSection current = null;
+		for (PassOne.Instruction ins : lines) {
+			String op = ins.instruction().toUpperCase();
+			if (current == null) {
+				current = new ControlSection(ins.label(), ins.loc());
+				sections.add(current);
+			}
+
+			if (op.equals("CSECT")) {
+				current.lines.add(ins);
+				current.length = ins.loc() - current.start;
+				current = new ControlSection(ins.label(), 0);
+				sections.add(current);
+				if (!ins.label().isEmpty()) {
+					current.symbols.addSymbol(ins.label(), 0);
+				}
+				continue;
+			}
+
+			current.lines.add(ins);
+			if (ins.label().equals("*")) {
+				LitTab.Literal literal = LitTab.parse(ins.instruction());
+				if (literal != null) {
+					current.literals.computeIfAbsent(literal.name, name -> new ArrayList<>()).add(ins.loc());
+				}
+			} else if (!ins.label().isEmpty() && !op.equals("END")) {
+				try {
+					current.symbols.addSymbol(ins.label(), ins.loc());
+				} catch (IllegalArgumentException e) {
+					flags.add(String.format("<Duplicate Symbol Detected> %s", ins.label()));
+				}
+			}
+
+			if (op.equals("EQU") && !ins.label().isEmpty()) {
+				current.equExpressions.put(ins.label(), ins.params());
+			} else if (op.equals("EXTDEF")) {
+				addNames(current.externalDefinitions, ins.params());
+			} else if (op.equals("EXTREF")) {
+				addNames(current.externalReferences, ins.params());
+			} else if (op.equals("END")) {
+				current.length = ins.loc() - current.start;
+			}
+		}
+
+		for (ControlSection section : sections) {
+			classifyAbsoluteEqus(section);
+		}
+		return sections;
 	}
 
-    // main pass 2 logic
-    public void run() {
-		SymbolTable.SYMTAB.clear();
+	private void addNames(ArrayList<String> names, String operands) {
+		for (String name : operands.split(",")) {
+			String trimmed = name.trim();
+			if (!trimmed.isEmpty() && !names.contains(trimmed)) {
+				names.add(trimmed);
+			}
+		}
+	}
+
+	public void run() {
+		flags.clear();
+		objectLines.clear();
+		modRecords.clear();
+		listing.clear();
+		textBuf.setLength(0);
 		LitTab.LITTAB.clear();
-		ArrayList<PassOne.Instruction> lines = readIntermediate();
-		if (lines.isEmpty()) {
+
+		ArrayList<ControlSection> sections = readIntermediate();
+		if (sections.isEmpty()) {
 			flags.add("<Empty Intermediate File>");
 			return;
 		}
- 
-		int idx = 0;
-		int start = 0;
-		String progName = "";
- 
-		PassOne.Instruction first = lines.get(0);
-		if (first.instruction().equalsIgnoreCase("START")) {
-			progName = first.label();
-			start = first.loc();
-			addListing(first, "");
-			idx = 1;
-		}
- 
-		PassOne.Instruction last = lines.get(lines.size() - 1);
-		if (!last.instruction().equalsIgnoreCase("END")) {
+
+		ControlSection lastSection = sections.get(sections.size() - 1);
+		PassOne.Instruction endLine = lastSection.lines.isEmpty()
+		                              ? null
+		                              : lastSection.lines.get(lastSection.lines.size() - 1);
+		if (endLine == null || !endLine.instruction().equalsIgnoreCase("END")) {
 			flags.add("<Missing END>");
 			return;
 		}
-		int length = last.loc() - start;
-        objectLines.add(String.format("H^%-6.6s^%06X^%06X", progName, start, length));
- 
-		for (; idx < lines.size(); idx++) {
-			PassOne.Instruction ins = lines.get(idx);
-			String op = ins.instruction().toUpperCase();
- 
-			if (op.equals("END")) {
-				addListing(ins, "");
-				break;
-			}
- 
-			String obj = "";
-			boolean extended = op.startsWith("+");
-			String mnemonic = extended ? op.substring(1) : op;
-			OpInfo info = OPTAB.get(mnemonic);
 
-            if (ins.label().equals("*")) {                       // literal pool entry
-				LitTab.Literal lit = LitTab.parse(ins.instruction());
-				obj = lit == null ? "" : lit.hex;
-			} else if (info != null) {
-				obj = assembleInstruction(ins, mnemonic, info, extended);
-			} else if (op.equals("BYTE")) {
-				LitTab.Literal c = LitTab.parse("=" + ins.params()); // same X'..' / C'..' syntax
-				if (c == null) flag("Invalid Constant", ins);
-				else obj = c.hex;
-			} else if (op.equals("WORD")) {
-				obj = wordHex(ins);
-			} else if (op.equals("RESW") || op.equals("RESB")) {
-				flushText();                                      // gap in memory: start a new Text record next
-			} else if (op.equals("BASE")) {
-				Integer addr = symbolTable.getAddress(ins.params());
-				if (addr == null) flag("Undefined Symbol " + ins.params(), ins);
-				else base = addr;
-			} else if (op.equals("NOBASE")) {
-				base = null;
+		int firstExec = sections.get(0).start;
+		if (!endLine.params().isEmpty()) {
+			Integer entry = resolveEntry(sections, endLine.params());
+			if (entry == null) {
+				flag("Undefined Symbol " + endLine.params(), endLine);
+			} else {
+				firstExec = entry;
 			}
-
-            if (!obj.isEmpty()) addToText(ins.loc(), obj);
-			addListing(ins, obj);
 		}
 
-        flushText();
-		objectLines.addAll(modRecords);
- 
-		// End record: address of first executable instruction
-		int first_exec = start;
-		if (!last.params().isEmpty()) {
-			Integer addr = symbolTable.getAddress(last.params());
-			if (addr == null) flag("Undefined Symbol " + last.params(), last);
-			else first_exec = addr;
+		for (int sectionIndex = 0; sectionIndex < sections.size(); sectionIndex++) {
+			ControlSection section = sections.get(sectionIndex);
+			currentSection = section;
+			symbolTable = section.symbols;
+			base = null;
+			textBuf.setLength(0);
+			modRecords.clear();
+			externalReferenceNumbers = assignExternalReferenceNumbers(section);
+
+			objectLines.add(String.format("H^%-6.6s^%06X^%06X",
+			                              section.name, section.start, section.length));
+			writeDefinitionRecord(section);
+			writeReferenceRecord(section);
+
+			for (PassOne.Instruction ins : section.lines) {
+				String op = ins.instruction().toUpperCase();
+				if (op.equals("START") || op.equals("CSECT") || op.equals("END")) {
+					addListing(ins, "");
+					continue;
+				}
+
+				String obj = "";
+				boolean extended = op.startsWith("+");
+				String mnemonic = extended ? op.substring(1) : op;
+				OpInfo info = OPTAB.get(mnemonic);
+
+				if (ins.label().equals("*")) {
+					LitTab.Literal literal = LitTab.parse(ins.instruction());
+					obj = literal == null ? "" : literal.hex;
+				} else if (info != null) {
+					obj = assembleInstruction(ins, mnemonic, info, extended);
+				} else if (op.equals("BYTE")) {
+					LitTab.Literal constant = LitTab.parse("=" + ins.params());
+					if (constant == null) flag("Invalid Constant", ins);
+					else obj = constant.hex;
+				} else if (op.equals("WORD")) {
+					obj = wordHex(ins);
+				} else if (op.equals("RESW") || op.equals("RESB")) {
+					flushText();
+				} else if (op.equals("BASE")) {
+					Integer address = symbolTable.getAddress(ins.params());
+					if (address == null) flag("Undefined Symbol " + ins.params(), ins);
+					else base = address;
+				} else if (op.equals("NOBASE")) {
+					base = null;
+				}
+
+				if (!obj.isEmpty()) addToText(ins.loc(), obj);
+				addListing(ins, obj);
+			}
+
+			flushText();
+			objectLines.addAll(modRecords);
+			objectLines.add(sectionIndex == 0
+			                ? String.format("E^%06X", firstExec)
+			                : "E");
 		}
-		objectLines.add(String.format("E^%06X", first_exec));
+	}
+
+	private LinkedHashMap<String, Integer> assignExternalReferenceNumbers(ControlSection section) {
+		LinkedHashMap<String, Integer> references = new LinkedHashMap<>();
+		int number = 2;
+		for (String name : section.externalReferences) {
+			if (section.symbols.containsSymbol(name)) {
+				flags.add("<EXTREF conflicts with local symbol> " + name);
+			} else {
+				references.put(name, number++);
+			}
+		}
+		return references;
+	}
+
+	private void writeDefinitionRecord(ControlSection section) {
+		if (section.externalDefinitions.isEmpty()) return;
+
+		StringBuilder record = new StringBuilder("D");
+		for (String name : section.externalDefinitions) {
+			Integer address = section.symbols.getAddress(name);
+			if (address == null) {
+				flags.add("<Undefined EXTDEF> " + name);
+				continue;
+			}
+			record.append('^').append(String.format("%-6.6s", name))
+			    .append('^').append(String.format("%06X", address));
+		}
+		if (record.length() > 1) objectLines.add(record.toString());
+	}
+
+	private void writeReferenceRecord(ControlSection section) {
+		if (externalReferenceNumbers.isEmpty()) return;
+
+		StringBuilder record = new StringBuilder("R");
+		for (Map.Entry<String, Integer> reference : externalReferenceNumbers.entrySet()) {
+			record.append('^').append(String.format("%02X", reference.getValue()))
+			    .append('^').append(String.format("%-6.6s", reference.getKey()));
+		}
+		objectLines.add(record.toString());
+	}
+
+	private Integer resolveEntry(List<ControlSection> sections, String operand) {
+		try {
+			return Integer.parseInt(operand);
+		} catch (NumberFormatException e) {
+			for (ControlSection section : sections) {
+				Integer address = section.symbols.getAddress(operand);
+				if (address != null) return address;
+			}
+			return null;
+		}
+	}
+
+	private void classifyAbsoluteEqus(ControlSection section) {
+		for (String name : section.equExpressions.keySet()) {
+			Integer coefficient = equRelocationCoefficient(section, name, new HashSet<>());
+			if (coefficient != null && coefficient == 0) {
+				section.absoluteEqus.add(name);
+			}
+		}
+	}
+
+	private Integer equRelocationCoefficient(ControlSection section, String name, Set<String> resolving) {
+		String expression = section.equExpressions.get(name);
+		if (expression == null || !resolving.add(name)) return null;
+
+		List<ExpressionTerm> terms = parseExpression(expression);
+		if (terms == null) {
+			resolving.remove(name);
+			return null;
+		}
+
+		int coefficient = 0;
+		for (ExpressionTerm term : terms) {
+			int termCoefficient;
+			if (term.name().equals("*")) {
+				termCoefficient = 1;
+			} else if (term.name().matches("\\d+")) {
+				termCoefficient = 0;
+			} else if (section.equExpressions.containsKey(term.name())) {
+				Integer nested = equRelocationCoefficient(section, term.name(), resolving);
+				if (nested == null) {
+					resolving.remove(name);
+					return null;
+				}
+				termCoefficient = nested;
+			} else {
+				termCoefficient = 1;
+			}
+			coefficient += term.sign() * termCoefficient;
+		}
+
+		resolving.remove(name);
+		return coefficient;
+	}
+
+	private List<ExpressionTerm> parseExpression(String expression) {
+		if (expression == null || expression.isBlank()) return null;
+
+		ArrayList<ExpressionTerm> terms = new ArrayList<>();
+		int index = 0;
+		int sign = 1;
+		boolean expectingTerm = true;
+
+		while (index < expression.length()) {
+			while (index < expression.length() && Character.isWhitespace(expression.charAt(index))) {
+				index++;
+			}
+			if (index == expression.length()) break;
+
+			char next = expression.charAt(index);
+			if (!expectingTerm) {
+				if (next != '+' && next != '-') return null;
+				sign = next == '+' ? 1 : -1;
+				expectingTerm = true;
+				index++;
+				continue;
+			}
+			if (terms.isEmpty() && (next == '+' || next == '-')) {
+				sign = next == '+' ? 1 : -1;
+				index++;
+				continue;
+			}
+			if (next == '+' || next == '-') return null;
+
+			int start = index;
+			while (index < expression.length()
+			        && expression.charAt(index) != '+'
+			        && expression.charAt(index) != '-') {
+				index++;
+			}
+			String term = expression.substring(start, index).trim();
+			if (!term.matches("\\*|[A-Za-z_][A-Za-z0-9_]*|\\d+")) return null;
+			terms.add(new ExpressionTerm(term, sign));
+			sign = 1;
+			expectingTerm = false;
+		}
+
+		return terms.isEmpty() || expectingTerm ? null : terms;
+	}
+
+	private Integer resolveLiteral(String name, int instructionLocation) {
+		List<Integer> addresses = currentSection.literals.get(name);
+		if (addresses == null || addresses.isEmpty()) return null;
+
+		Integer nearest = null;
+		long nearestDistance = Long.MAX_VALUE;
+		for (Integer address : addresses) {
+			long distance = Math.abs((long) address - instructionLocation);
+			if (distance < nearestDistance) {
+				nearest = address;
+				nearestDistance = distance;
+			}
+		}
+		return nearest;
+	}
+
+	private String modificationRecord(int address, int halfBytes, int sign, int referenceNumber) {
+		return String.format("M^%06X^%02X^%c%02X",
+		                     address, halfBytes, sign >= 0 ? '+' : '-', referenceNumber);
 	}
 
     // assemble an instruction, resolving symbols and literals
@@ -235,29 +478,55 @@ public class PassTwo {
         // resolve the operand to a number
 		int target = 0;
 		boolean isConstant = false;
+		boolean isExternal = false;
+		int externalReference = 0;
  
 		if (operand.isEmpty()) {
 			isConstant = true;
 		} else if (operand.startsWith("=")) {
 			LitTab.Literal lit = LitTab.parse(operand);
-			Integer addr = lit == null ? null : LitTab.getAddress(lit.name);
+			Integer addr = lit == null ? null : resolveLiteral(lit.name, ins.loc());
 			if (addr == null) { flag("Undefined Literal " + operand, ins); isConstant = true; }
 			else target = addr;
 		} else if (operand.matches("-?\\d+")) {
-			target = Integer.parseInt(operand);
-			isConstant = true;
+			try {
+				target = Integer.parseInt(operand);
+				isConstant = true;
+			} catch (NumberFormatException exception) {
+				flag("Invalid Operand " + operand, ins);
+				isConstant = true;
+			}
 		} else {
 			Integer addr = symbolTable.getAddress(operand);
-			if (addr == null) { flag("Undefined Symbol " + operand, ins); isConstant = true; }
-			else target = addr;
+			if (addr != null) {
+				target = addr;
+				isConstant = currentSection.absoluteEqus.contains(operand);
+			} else {
+				Integer reference = externalReferenceNumbers.get(operand);
+				if (reference != null) {
+					isExternal = true;
+					externalReference = reference;
+				} else {
+					flag("Undefined Symbol " + operand, ins);
+					isConstant = true;
+				}
+			}
 		}
 
         int disp;
 		if (extended) {
-			disp = target & 0xFFFFF;
-			if (!isConstant) { // address changes if the program is relocated
-				modRecords.add(String.format("M^%06X^05", ins.loc() + 1));
+			if (isExternal) {
+				disp = 0;
+				modRecords.add(modificationRecord(ins.loc() + 1, 5, 1, externalReference));
+			} else {
+				disp = target & 0xFFFFF;
+				if (!isConstant) {
+					modRecords.add(modificationRecord(ins.loc() + 1, 5, 1, 1));
+				}
 			}
+		} else if (isExternal) {
+			flag("External Symbol Requires Format 4", ins);
+			disp = 0;
 		} else if (isConstant) {
 			if (target < 0 || target > 4095) flag("Constant Out Of Range", ins);
 			disp = target & 0xFFF;
@@ -283,19 +552,53 @@ public class PassTwo {
 		return String.format("%02X%X%03X", opni, xbpe, disp); // 12-bit disp
 	}
  
-    // convert a WORD instruction to hex, resolving symbols if necessary
 	private String wordHex(PassOne.Instruction ins) {
-		String params = ins.params();
-		try {
-			return String.format("%06X", Integer.parseInt(params) & 0xFFFFFF); // 24-bit word
-		} catch (NumberFormatException ex) {
-			Integer addr = symbolTable.getAddress(params);
-			if (addr == null) {
-				flag("Invalid WORD Operand", ins); // undefined symbol
-				return "";
-			}
-			return String.format("%06X", addr & 0xFFFFFF); // 24-bit word
+		List<ExpressionTerm> terms = parseExpression(ins.params());
+		if (terms == null) {
+			flag("Invalid WORD Operand", ins);
+			return "";
 		}
+
+		long value = 0;
+		ArrayList<String> modifications = new ArrayList<>();
+		for (ExpressionTerm term : terms) {
+			if (term.name().matches("\\d+")) {
+				try {
+					value += (long) term.sign() * Integer.parseInt(term.name());
+				} catch (NumberFormatException e) {
+					flag("Invalid WORD Operand", ins);
+					return "";
+				}
+				continue;
+			}
+
+			if (term.name().equals("*")) {
+				value += (long) term.sign() * ins.loc();
+				modifications.add(modificationRecord(ins.loc(), 6, term.sign(), 1));
+				continue;
+			}
+
+			Integer address = symbolTable.getAddress(term.name());
+			if (address != null) {
+				value += (long) term.sign() * address;
+				if (!currentSection.absoluteEqus.contains(term.name())) {
+					modifications.add(modificationRecord(ins.loc(), 6, term.sign(), 1));
+				}
+				continue;
+			}
+
+			Integer reference = externalReferenceNumbers.get(term.name());
+			if (reference != null) {
+				modifications.add(modificationRecord(ins.loc(), 6, term.sign(), reference));
+				continue;
+			}
+
+			flag("Invalid WORD Operand", ins);
+			return "";
+		}
+
+		modRecords.addAll(modifications);
+		return String.format("%06X", value & 0xFFFFFF);
 	}
 
     // text records and output

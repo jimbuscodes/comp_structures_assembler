@@ -6,10 +6,10 @@
 created by [`PassOne`](./PassOne.java), resolves labels and literals, converts
 assembly statements into object code, and builds:
 
-1. A header record
+1. Header, definition, and reference records for each control section
 2. Text records containing object code
-3. Modification records for relocatable format 4 addresses
-4. An end record
+3. Modification records for relocatable addresses and external references
+4. An end record for each control section
 5. A human-readable listing
 
 The class is written for the SIC/XE instruction set and supports instruction
@@ -32,10 +32,12 @@ The location is hexadecimal. For example:
 ```
 
 `readIntermediate()` converts each record into the `PassOne.Instruction`
-record. While reading, it reconstructs:
+record and groups statements by `CSECT`. For each control section it rebuilds:
 
-- The symbol table from non-empty labels
-- The literal table from records whose label is `*`
+- A section-local symbol table from non-empty labels
+- A literal table from records whose label is `*`
+- The `EXTDEF` and `EXTREF` names
+- `EQU` expressions, to distinguish absolute symbols from relocatable ones
 
 Malformed records are reported through `PassTwo.flags` and are skipped.
 Unreadable files throw an `UncheckedIOException`.
@@ -49,12 +51,13 @@ Unreadable files throw an `UncheckedIOException`.
 3. Read the `START` statement, if present, to determine the program name and
    starting address.
 4. Require the final intermediate statement to be `END`.
-5. Emit the header record.
-6. Process each statement until `END`.
-7. Flush the final text record.
-8. Append modification records.
-9. Emit the end record, using the operand of `END` as the execution address
-   when one is supplied.
+5. For each control section, emit its header, definition, and reference
+   records.
+6. Process that section's statements, using its own symbols, literals, base
+   register state, and external-reference numbers.
+7. Flush text records, append modification records, and emit the section's
+   end record. The `END` operand supplies the execution address for the first
+   control section when one is provided.
 
 Statements that do not directly produce object code, such as `RESW`, `RESB`,
 `BASE`, and `NOBASE`, still affect output generation or address resolution.
@@ -63,14 +66,19 @@ Statements that do not directly produce object code, such as `RESW`, `RESB`,
 
 The generated records use caret (`^`) separators.
 
-### Header record
+### Header, definition, and reference records
 
 ```text
-H^program^start^length
+H^section^start^length
+D^name^address[...]
+R^number^name[...]
 ```
 
-The program name is padded or truncated to six characters. Start address and
-program length are six-digit hexadecimal values.
+Each control section has a header record. Section and external names are
+padded or truncated to six characters; addresses and lengths are six-digit
+hexadecimal values. `D` records list `EXTDEF` symbols. `R` records list
+`EXTREF` symbols, numbered from `02`; the current section uses reference
+number `01` in modification records.
 
 ### Text record
 
@@ -90,12 +98,13 @@ Text records are flushed when:
 ### Modification record
 
 ```text
-M^address^05
+M^address^half-byte-count^sign-and-reference
 ```
 
-A modification record is created for a format 4 instruction whose operand is a
-symbol or literal address rather than a constant. The five-hex-digit field
-identifies the address portion that must be relocated.
+Format 4 relocatable operands use five half-bytes; a local relocation uses
+reference `01`, while an external operand uses its `R`-record number. `WORD`
+expressions can produce six-half-byte modifications for each relocatable local
+or external term, with the term's sign.
 
 ### End record
 
@@ -155,11 +164,12 @@ For format 3 and format 4 instructions, pass two builds the `n`, `i`, `x`,
 - Format 3: `e=0`, 12-bit displacement
 - Format 4: `e=1`, 20-bit address field
 
-Operands are resolved in this order:
+Operands are resolved against the current control section in this order:
 
 1. A literal such as `=C'EOF'`
 2. A decimal numeric constant
-3. A symbol-table address
+3. A section-local symbol
+4. An `EXTREF` name
 
 For format 3 symbol operands, pass two chooses:
 
@@ -169,14 +179,17 @@ For format 3 symbol operands, pass two chooses:
    between `0` and `4095`
 3. An error if neither addressing mode can reach the operand
 
-Format 4 uses the full 20-bit target field. Symbol and literal addresses in
-format 4 instructions also receive modification records.
+Format 4 uses the full 20-bit target field. Relocatable local symbols and
+literals receive local modification records; external operands receive
+modification records referring to their `EXTREF` number. External operands
+require format 4.
 
 ## Data directives and assembler directives
 
 - `BYTE`: Converts `X'...'` or `C'...'` constants to hexadecimal bytes.
-- `WORD`: Encodes a decimal number or a resolved symbol address as six
-  hexadecimal digits.
+- `WORD`: Encodes a `+`/`-` expression of decimal numbers, `*`, local symbols,
+  and `EXTREF` names as six hexadecimal digits, with modification records for
+  relocatable terms.
 - `RESW` and `RESB`: Produce no object bytes and force the current text record
   to be flushed.
 - `BASE`: Resolves its operand and enables base-relative addressing.
@@ -203,7 +216,8 @@ include:
 
 - Empty or malformed intermediate input
 - Missing `END`
-- Undefined symbols or literals
+- Undefined symbols, external definitions, or literals
+- Invalid `EXTREF` declarations or external operands used without format 4
 - Invalid registers or format 2 operands
 - Invalid extended instructions
 - Constants outside the format 3 range
@@ -248,12 +262,9 @@ the project root as the working directory.
 
 ## Important implementation notes
 
-- `PassTwo.flags` is static. A caller that runs multiple assemblies in the
-  same JVM should clear it before starting a new assembly.
-- `SymbolTable.SYMTAB` and `LitTab.LITTAB` are also static. They should be
-  cleared between independent assembly jobs to prevent symbols or literals
-  from leaking between runs.
+- `PassTwo.flags` is static. `run()` clears it before starting an assembly.
+- Symbol tables and literal addresses are maintained per control section.
 - Pass two depends on pass one having assigned correct locations and inserted
   literal-pool records. It does not recalculate statement sizes.
-- Modification records are collected separately and appended after all text
-  records.
+- Modification records are collected and appended after the text records of
+  their control section.
