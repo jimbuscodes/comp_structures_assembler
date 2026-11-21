@@ -487,17 +487,7 @@ public class PassTwo {
 			LitTab.Literal lit = LitTab.parse(operand);
 			Integer addr = lit == null ? null : resolveLiteral(lit.name, ins.loc());
 			if (addr == null) { flag("Undefined Literal " + operand, ins); isConstant = true; }
-			else {
-				target = addr;
-				int pcRel = target - (ins.loc() + 3);
-				boolean baseAddressable = base != null
-				        && target - base >= 0
-				        && target - base <= 4095;
-				if (!extended && (pcRel < -2048 || pcRel > 2047) && !baseAddressable) {
-					extended = true;
-					e = 1;
-				}
-			}
+			else target = addr;
 		} else if (operand.matches("-?\\d+")) {
 			try {
 				target = Integer.parseInt(operand);
