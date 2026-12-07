@@ -15,6 +15,7 @@
 
 #compiled class files
 /out
+.jar
 
 #intermediate location
 /temp-file-loc/*.txt

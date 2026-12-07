@@ -3,17 +3,26 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.io.BufferedWriter;
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileWriter;
 import java.io.FileReader;
 import java.io.IOException;
 import java.util.ArrayList;
 import javax.swing.BorderFactory;
+<<<<<<< HEAD
 import javax.swing.ImageIcon;
+=======
+import javax.swing.JFileChooser;
+>>>>>>> 836fb34c53b740f226400a0b6f26a0262af32055
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.JButton;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 public class Main extends JFrame {
     String inFile;
@@ -32,6 +41,9 @@ public class Main extends JFrame {
 
         JTextArea machine_code = new JTextArea();
         machine_code.setEditable(false);
+
+        JButton export = new JButton("Export Object Code");
+        export.addActionListener(e -> exportObjectCode(machine_code.getText()));
 
         //run pass two if pass one is successful
         if (isSuccess) {
@@ -58,8 +70,11 @@ public class Main extends JFrame {
 
         JPanel errors_pane = makeErrorPane();
 
-        JPanel object_code = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
-        object_code.add(makeSquare(machine_code, new Dimension(375 * 2, 200), "Object Code"));
+        JPanel object_code = new JPanel(new BorderLayout());
+        object_code.add(makeSquare(machine_code, new Dimension(375 * 2, 200), "Object Code"), BorderLayout.CENTER);
+        JPanel export_panel = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        export_panel.add(export);
+        object_code.add(export_panel, BorderLayout.SOUTH);
 
         JPanel file_wrapper = new JPanel(new GridLayout(1,2));
         file_wrapper.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
@@ -152,6 +167,33 @@ public class Main extends JFrame {
 
         error_pane.add(makeSquare(errors, dim, "Errors"));
         return error_pane; 
+    }
+
+    private void exportObjectCode(String objectCode) {
+        JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setDialogTitle("Save Object Code");
+        fileChooser.setSelectedFile(new File("object_code.obj"));
+        fileChooser.setFileFilter(new FileNameExtensionFilter("Object files (*.obj)", "obj"));
+
+        if (fileChooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        File selectedFile = fileChooser.getSelectedFile();
+        if (!selectedFile.getName().toLowerCase().endsWith(".obj")) {
+            selectedFile = new File(selectedFile.getParentFile(), selectedFile.getName() + ".obj");
+        }
+
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(selectedFile))) {
+            writer.write(objectCode.replace("^", ""));
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(
+                this,
+                "Unable to save object code: " + e.getMessage(),
+                "Export Error",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
     }
 
     //jswing helpers
