@@ -8,6 +8,7 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.util.ArrayList;
 import javax.swing.BorderFactory;
+import javax.swing.ImageIcon;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -76,6 +77,9 @@ public class Main extends JFrame {
             wrapper.add(errors_pane, BorderLayout.EAST);
         }
 
+        ImageIcon ico = new ImageIcon("assets/penguin.png");
+        setIconImage(ico.getImage());
+        
         add(wrapper); 
         setTitle("Object Code Generation Simulator");
         setResizable(false);
