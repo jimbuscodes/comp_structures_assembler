@@ -11,11 +11,8 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.util.ArrayList;
 import javax.swing.BorderFactory;
-<<<<<<< HEAD
-import javax.swing.ImageIcon;
-=======
 import javax.swing.JFileChooser;
->>>>>>> 836fb34c53b740f226400a0b6f26a0262af32055
+import javax.swing.ImageIcon;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
