@@ -134,7 +134,7 @@ public class Main extends JFrame {
     private JPanel makeIntermediate(Dimension size, PassTwo passTwo) {
         JPanel pane = new JPanel(new BorderLayout());
         DefaultTableModel model = new DefaultTableModel(
-            new Object[] {"Location", "Label", "Instruction", "Operand", "Comment", "Object Code"}, 0) {
+            new Object[] {"Location", "Label", "Instruction", "Operand", "Object Code"}, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -145,7 +145,7 @@ public class Main extends JFrame {
             for (PassTwo.ListingEntry entry : passTwo.listingEntries) {
                 model.addRow(new Object[] {
                     entry.location(), entry.label(), entry.instruction(),
-                    entry.operand(), entry.comment(), entry.objectCode()
+                    entry.operand(), entry.objectCode()
                 });
             }
         } else {
@@ -155,7 +155,7 @@ public class Main extends JFrame {
                     String[] fields = line.split("\t", -1);
                     model.addRow(new Object[] {
                         fieldAt(fields, 0), fieldAt(fields, 1), fieldAt(fields, 2),
-                        fieldAt(fields, 3), fieldAt(fields, 4), ""
+                        fieldAt(fields, 3), ""
                     });
                 }
             } catch (IOException e) {
