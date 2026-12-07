@@ -79,9 +79,9 @@ public class Main extends JFrame {
         file_wrapper.add(file_pane);
         file_wrapper.add(intermediate_pane);
 
-        JPanel main_panel = new JPanel(new BorderLayout());
-        main_panel.add(file_wrapper, BorderLayout.NORTH);
-        main_panel.add(object_code, BorderLayout.CENTER);
+        JPanel main_panel = new JPanel(new GridLayout(2, 1));
+        main_panel.add(file_wrapper);
+        main_panel.add(object_code);
 
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.add(main_panel, BorderLayout.CENTER);
@@ -104,7 +104,7 @@ public class Main extends JFrame {
     //app_helpers
     private JPanel initial_file_pane(Dimension size) {
 
-        JPanel file_pane = new JPanel();
+        JPanel file_pane = new JPanel(new BorderLayout());
 
         try (BufferedReader reader = new BufferedReader(new FileReader(this.inFile))) {
             String line;
@@ -115,7 +115,7 @@ public class Main extends JFrame {
                 intitial_file.append(line + "\n");
             }
 
-            file_pane.add(makeSquare(intitial_file, size, "In File"));
+            file_pane.add(makeSquare(intitial_file, size, "In File"), BorderLayout.CENTER);
             return file_pane;
 
         } catch (IOException e) {
@@ -126,7 +126,7 @@ public class Main extends JFrame {
     }
 
     private JPanel makeIntermediate(Dimension size) {
-        JPanel pane = new JPanel();
+        JPanel pane = new JPanel(new BorderLayout());
         try (BufferedReader reader = new BufferedReader(new FileReader("temp-file-loc/intmed.txt"))) {
             String line;
 
@@ -137,14 +137,14 @@ public class Main extends JFrame {
                 intermediate_file.append(line + "\n");
             }
 
-            pane.add(makeSquare(intermediate_file, size, "Intermediate File"));
+            pane.add(makeSquare(intermediate_file, size, "Intermediate File"), BorderLayout.CENTER);
             
             return pane; 
 
         } catch (IOException e) {
             JTextArea intermediate_file = new JTextArea();
             intermediate_file.setEditable(false);
-            pane.add(makeSquare(intermediate_file, size, "Intermediate File"));
+            pane.add(makeSquare(intermediate_file, size, "Intermediate File"), BorderLayout.CENTER);
             return pane;
         }
     }
