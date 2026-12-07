@@ -75,8 +75,8 @@ public class Main extends JFrame {
         JPanel object_code = new JPanel(new BorderLayout());
         object_code.add(makeSquare(machine_code, new Dimension(375 * 2, 200), "Object Code"), BorderLayout.CENTER);
         JPanel export_panel = new JPanel(new FlowLayout(FlowLayout.CENTER));
-        export_panel.add(export);
         export_panel.add(exportIntermediate);
+        export_panel.add(export);
         object_code.add(export_panel, BorderLayout.SOUTH);
 
         JPanel file_wrapper = new JPanel(new GridLayout(1,2));
