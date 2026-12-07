@@ -10,6 +10,7 @@ import java.io.FileWriter;
 import java.io.FileReader;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.JFileChooser;
@@ -27,6 +28,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 public class Main extends JFrame {
     String inFile;
     PassOne passOne;
+    private JTable intermediateTable;
     
     Main(String inFile) {
         this.inFile = inFile;
@@ -41,6 +43,8 @@ public class Main extends JFrame {
 
         JButton export = new JButton("Export Object Code");
         export.addActionListener(e -> exportObjectCode(machine_code.getText()));
+        JButton exportIntermediate = new JButton("Export Intermediate File");
+        exportIntermediate.addActionListener(e -> exportIntermediateFile());
 
         PassTwo passTwo = null;
         //run pass two if pass one is successful
@@ -72,6 +76,7 @@ public class Main extends JFrame {
         object_code.add(makeSquare(machine_code, new Dimension(375 * 2, 200), "Object Code"), BorderLayout.CENTER);
         JPanel export_panel = new JPanel(new FlowLayout(FlowLayout.CENTER));
         export_panel.add(export);
+        export_panel.add(exportIntermediate);
         object_code.add(export_panel, BorderLayout.SOUTH);
 
         JPanel file_wrapper = new JPanel(new GridLayout(1,2));
@@ -163,9 +168,9 @@ public class Main extends JFrame {
             }
         }
 
-        JTable table = new JTable(model);
-        table.setFillsViewportHeight(true);
-        pane.add(makeSquare(table, size, "Intermediate File"), BorderLayout.CENTER);
+        intermediateTable = new JTable(model);
+        intermediateTable.setFillsViewportHeight(true);
+        pane.add(makeSquare(intermediateTable, size, "Intermediate File"), BorderLayout.CENTER);
         return pane;
     }
 
@@ -211,6 +216,47 @@ public class Main extends JFrame {
             JOptionPane.showMessageDialog(
                 this,
                 "Unable to save object code: " + e.getMessage(),
+                "Export Error",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    private void exportIntermediateFile() {
+        JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setDialogTitle("Save Intermediate File");
+        fileChooser.setSelectedFile(new File("intermediate_file.txt"));
+        fileChooser.setFileFilter(new FileNameExtensionFilter("Text files (*.txt)", "txt"));
+
+        if (fileChooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        File selectedFile = fileChooser.getSelectedFile();
+        if (!selectedFile.getName().toLowerCase(Locale.ROOT).endsWith(".txt")) {
+            selectedFile = new File(selectedFile.getParentFile(), selectedFile.getName() + ".txt");
+        }
+
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(selectedFile))) {
+            var model = intermediateTable.getModel();
+            for (int column = 0; column < model.getColumnCount(); column++) {
+                if (column > 0) writer.write('\t');
+                writer.write(model.getColumnName(column));
+            }
+            writer.newLine();
+
+            for (int row = 0; row < model.getRowCount(); row++) {
+                for (int column = 0; column < model.getColumnCount(); column++) {
+                    if (column > 0) writer.write('\t');
+                    Object value = model.getValueAt(row, column);
+                    if (value != null) writer.write(value.toString());
+                }
+                writer.newLine();
+            }
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(
+                this,
+                "Unable to save intermediate file: " + e.getMessage(),
                 "Export Error",
                 JOptionPane.ERROR_MESSAGE
             );
