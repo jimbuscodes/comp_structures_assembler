@@ -94,7 +94,7 @@ public class Main extends JFrame {
         
         add(wrapper); 
         setTitle("Object Code Generation Simulator");
-        setResizable(false);
+        setResizable(true);
         pack(); 
         setLocationRelativeTo(null);
         setVisible(true); 
