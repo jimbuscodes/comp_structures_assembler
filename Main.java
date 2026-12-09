@@ -10,19 +10,29 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Locale;
 import javax.swing.BorderFactory;
+<<<<<<< HEAD
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
+=======
+import javax.swing.table.DefaultTableModel;
+import javax.swing.JFileChooser;
+import javax.swing.ImageIcon;
+import javax.swing.JTable;
+>>>>>>> d5f4ec7e50f45ca43ab500a3a3022d8b51fcf2d7
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JComponent;
 import javax.swing.JTextArea;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 public class Main extends JFrame {
     String inFile;
     PassOne passOne;
+    private JTable intermediateTable;
     
     Main(String inFile) {
         this.inFile = inFile;
@@ -32,19 +42,19 @@ public class Main extends JFrame {
         boolean isSuccess = passOne.run();
         
         //frame params
-        JTextArea intermediate = new JTextArea();
-        intermediate.setEditable(false);
-
         JTextArea machine_code = new JTextArea();
         machine_code.setEditable(false);
 
         JButton export = new JButton("Export Object Code");
         export.addActionListener(e -> exportObjectCode(machine_code.getText()));
+        JButton exportIntermediate = new JButton("Export Intermediate File");
+        exportIntermediate.addActionListener(e -> exportIntermediateFile());
 
+        PassTwo passTwo = null;
         //run pass two if pass one is successful
         if (isSuccess) {
             PassTwo.flags.clear();
-            PassTwo passTwo = new PassTwo("temp-file-loc/intmed.txt");
+            passTwo = new PassTwo("temp-file-loc/intmed.txt");
             passTwo.run();
 
             if (PassTwo.flags.isEmpty()) {
@@ -62,13 +72,14 @@ public class Main extends JFrame {
 
         JPanel file_pane = initial_file_pane(file_size);
         
-        JPanel intermediate_pane = makeIntermediate(file_size); 
+        JPanel intermediate_pane = makeIntermediate(file_size, passTwo);
 
         JPanel errors_pane = makeErrorPane();
 
         JPanel object_code = new JPanel(new BorderLayout());
         object_code.add(makeSquare(machine_code, new Dimension(375 * 2, 200), "Object Code"), BorderLayout.CENTER);
         JPanel export_panel = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        export_panel.add(exportIntermediate);
         export_panel.add(export);
         object_code.add(export_panel, BorderLayout.SOUTH);
 
@@ -78,9 +89,9 @@ public class Main extends JFrame {
         file_wrapper.add(file_pane);
         file_wrapper.add(intermediate_pane);
 
-        JPanel main_panel = new JPanel(new BorderLayout());
-        main_panel.add(file_wrapper, BorderLayout.NORTH);
-        main_panel.add(object_code, BorderLayout.CENTER);
+        JPanel main_panel = new JPanel(new GridLayout(2, 1));
+        main_panel.add(file_wrapper);
+        main_panel.add(object_code);
 
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.add(main_panel, BorderLayout.CENTER);
@@ -90,7 +101,7 @@ public class Main extends JFrame {
                 
         add(wrapper); 
         setTitle("Object Code Generation Simulator");
-        setResizable(false);
+        setResizable(true);
         pack(); 
         setLocationRelativeTo(null);
         setVisible(true); 
@@ -100,7 +111,7 @@ public class Main extends JFrame {
     //app_helpers
     private JPanel initial_file_pane(Dimension size) {
 
-        JPanel file_pane = new JPanel();
+        JPanel file_pane = new JPanel(new BorderLayout());
 
         try (BufferedReader reader = new BufferedReader(new FileReader(this.inFile))) {
             String line;
@@ -111,7 +122,7 @@ public class Main extends JFrame {
                 intitial_file.append(line + "\n");
             }
 
-            file_pane.add(makeSquare(intitial_file, size, "In File"));
+            file_pane.add(makeSquare(intitial_file, size, "In File"), BorderLayout.CENTER);
             return file_pane;
 
         } catch (IOException e) {
@@ -121,28 +132,51 @@ public class Main extends JFrame {
         }
     }
 
-    private JPanel makeIntermediate(Dimension size) {
-        JPanel pane = new JPanel();
-        try (BufferedReader reader = new BufferedReader(new FileReader("temp-file-loc/intmed.txt"))) {
-            String line;
-
-            JTextArea intermediate_file = new JTextArea();
-            intermediate_file.setEditable(false);
-            
-            while ((line = reader.readLine()) != null) {
-                intermediate_file.append(line + "\n");
+    private JPanel makeIntermediate(Dimension size, PassTwo passTwo) {
+        JPanel pane = new JPanel(new BorderLayout());
+        DefaultTableModel model = new DefaultTableModel(
+            new Object[] {"Location", "Label", "Instruction", "Operand", "Object Code"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
             }
+        };
 
-            pane.add(makeSquare(intermediate_file, size, "Intermediate File"));
-            
-            return pane; 
-
-        } catch (IOException e) {
-            JTextArea intermediate_file = new JTextArea();
-            intermediate_file.setEditable(false);
-            pane.add(makeSquare(intermediate_file, size, "Intermediate File"));
-            return pane;
+        if (passTwo != null && !passTwo.listingEntries.isEmpty()) {
+            for (PassTwo.ListingEntry entry : passTwo.listingEntries) {
+                model.addRow(new Object[] {
+                    entry.location(), entry.label(), entry.instruction(),
+                    entry.operand(), entry.objectCode()
+                });
+            }
+        } else {
+            try (BufferedReader reader = new BufferedReader(new FileReader("temp-file-loc/intmed.txt"))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String[] fields = line.split("\t", -1);
+                    model.addRow(new Object[] {
+                        fieldAt(fields, 0), fieldAt(fields, 1), fieldAt(fields, 2),
+                        fieldAt(fields, 3), ""
+                    });
+                }
+            } catch (IOException e) {
+                JOptionPane.showMessageDialog(
+                    this,
+                    "Unable to read intermediate file: " + e.getMessage(),
+                    "Intermediate File Error",
+                    JOptionPane.ERROR_MESSAGE
+                );
+            }
         }
+
+        intermediateTable = new JTable(model);
+        intermediateTable.setFillsViewportHeight(true);
+        pane.add(makeSquare(intermediateTable, size, "Intermediate File"), BorderLayout.CENTER);
+        return pane;
+    }
+
+    private String fieldAt(String[] fields, int index) {
+        return index < fields.length ? fields[index] : "";
     }
 
     private JPanel makeErrorPane(){
@@ -189,9 +223,50 @@ public class Main extends JFrame {
         }
     }
 
+    private void exportIntermediateFile() {
+        JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setDialogTitle("Save Intermediate File");
+        fileChooser.setSelectedFile(new File("intermediate_file.txt"));
+        fileChooser.setFileFilter(new FileNameExtensionFilter("Text files (*.txt)", "txt"));
+
+        if (fileChooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        File selectedFile = fileChooser.getSelectedFile();
+        if (!selectedFile.getName().toLowerCase(Locale.ROOT).endsWith(".txt")) {
+            selectedFile = new File(selectedFile.getParentFile(), selectedFile.getName() + ".txt");
+        }
+
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(selectedFile))) {
+            var model = intermediateTable.getModel();
+            for (int column = 0; column < model.getColumnCount(); column++) {
+                if (column > 0) writer.write('\t');
+                writer.write(model.getColumnName(column));
+            }
+            writer.newLine();
+
+            for (int row = 0; row < model.getRowCount(); row++) {
+                for (int column = 0; column < model.getColumnCount(); column++) {
+                    if (column > 0) writer.write('\t');
+                    Object value = model.getValueAt(row, column);
+                    if (value != null) writer.write(value.toString());
+                }
+                writer.newLine();
+            }
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(
+                this,
+                "Unable to save intermediate file: " + e.getMessage(),
+                "Export Error",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
     //jswing helpers
-    private JScrollPane makeSquare(JTextArea space, Dimension size, String name) {
-        JScrollPane scroll = new JScrollPane(space);
+    private JScrollPane makeSquare(JComponent content, Dimension size, String name) {
+        JScrollPane scroll = new JScrollPane(content);
         scroll.setPreferredSize(size);
         scroll.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createTitledBorder(name),

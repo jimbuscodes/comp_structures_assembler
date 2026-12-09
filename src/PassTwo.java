@@ -49,6 +49,9 @@ public class PassTwo {
 
 	private record ExpressionTerm(String name, int sign) {}
 
+	record ListingEntry(String location, String label, String instruction, String operand,
+	                    String comment, String objectCode) {}
+
 	SymbolTable symbolTable = new SymbolTable();
 	final String intermediateFile;
 	private ControlSection currentSection;
@@ -57,6 +60,7 @@ public class PassTwo {
 	final ArrayList<String> objectLines = new ArrayList<>();
 	final ArrayList<String> modRecords = new ArrayList<>();
 	final ArrayList<String> listing = new ArrayList<>();
+	final ArrayList<ListingEntry> listingEntries = new ArrayList<>();
 
     // current Text record
 	int textStart = 0;
@@ -158,6 +162,7 @@ public class PassTwo {
 		objectLines.clear();
 		modRecords.clear();
 		listing.clear();
+		listingEntries.clear();
 		textBuf.setLength(0);
 		LitTab.LITTAB.clear();
 
@@ -647,6 +652,9 @@ public class PassTwo {
 	}
  
 	private void addListing(PassOne.Instruction ins, String obj) {
+		listingEntries.add(new ListingEntry(
+			String.format("%04X", ins.loc()), ins.label(), ins.instruction(),
+			ins.params(), ins.comment(), obj));
 		listing.add(String.format("%04X  %-8s %-8s %-18s %s",
 			ins.loc(), ins.label(), ins.instruction(), ins.params(), obj)); // loc, label, instruction, params, object code
 	}
