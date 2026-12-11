@@ -12,22 +12,17 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Locale;
 import javax.swing.BorderFactory;
-<<<<<<< HEAD
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
-=======
-import javax.swing.table.DefaultTableModel;
-import javax.swing.JFileChooser;
-import javax.swing.ImageIcon;
-import javax.swing.JTable;
->>>>>>> d5f4ec7e50f45ca43ab500a3a3022d8b51fcf2d7
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.JComponent;
 import javax.swing.JTextArea;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.table.DefaultTableModel;
 
 public class Main extends JFrame {
     String inFile;
