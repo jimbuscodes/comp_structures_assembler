@@ -154,7 +154,6 @@ Use **Export Intermediate File** to save the listing as a tab-separated text fil
 
 - `temp-file-loc/intmed.txt`: intermediate file produced by pass one
 - `out/object.txt`: object-code output created by pass-two standalone processing
-- `out/`: compiled Java class files
 - `app.jar`: executable JAR created by `jarify.sh` or `jarify.bat`
 
 ## Tests
