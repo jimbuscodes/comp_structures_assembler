@@ -3,27 +3,26 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
-import java.io.BufferedWriter;
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Locale;
 import javax.swing.BorderFactory;
-import javax.swing.table.DefaultTableModel;
+import javax.swing.JButton;
 import javax.swing.JFileChooser;
-import javax.swing.ImageIcon;
-import javax.swing.JTable;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.JComponent;
 import javax.swing.JTextArea;
-import javax.swing.JButton;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.table.DefaultTableModel;
 
 public class Main extends JFrame {
     String inFile;
@@ -94,10 +93,7 @@ public class Main extends JFrame {
         if (!isSuccess) {
             wrapper.add(errors_pane, BorderLayout.EAST);
         }
-
-        ImageIcon ico = new ImageIcon("assets/penguin.png");
-        setIconImage(ico.getImage());
-        
+                
         add(wrapper); 
         setTitle("Object Code Generation Simulator");
         setResizable(true);
